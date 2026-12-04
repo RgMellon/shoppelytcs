@@ -1,16 +1,21 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  OnApplicationShutdown,
+  OnModuleInit,
+} from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
+  implements OnModuleInit, OnApplicationShutdown
 {
   async onModuleInit() {
     await this.$connect();
   }
 
-  async onModuleDestroy() {
+  // After every onModuleDestroy, so writes in flight still have a connection.
+  async onApplicationShutdown() {
     await this.$disconnect();
   }
 }

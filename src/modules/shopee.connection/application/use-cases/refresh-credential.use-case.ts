@@ -1,0 +1,113 @@
+import {
+  ShopeeCredentialNotFoundError,
+  ShopeeRefreshFailedError,
+} from '../../../../common/errors/shopee.errors';
+import {
+  connectionStatus,
+  expiryFrom,
+  type ConnectionStatus,
+  type ShopeeCredential,
+} from '../../domain/shopee-credential.entity';
+import type {
+  Locked,
+  ShopeeCredentialRepository,
+} from '../../domain/shopee-credential.repository';
+import {
+  ShopeeRejectedError,
+  ShopeeUnavailableError,
+  type ShopeeApi,
+} from '../../domain/shopee.api';
+
+type Outcome = ShopeeCredential | 'missing' | 'failed';
+
+export class RefreshCredentialUseCase {
+  private readonly inFlight = new Set<Promise<unknown>>();
+  private stopping = false;
+
+  constructor(
+    private readonly credentials: ShopeeCredentialRepository,
+    private readonly api: ShopeeApi,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  /**
+   * Rotates the pair. `seen` is the credential the caller decided on: if someone
+   * else has refreshed it since, their result is used and nothing is sent.
+   */
+  async execute(
+    userId: string,
+    seen?: ShopeeCredential,
+  ): Promise<ConnectionStatus> {
+    if (this.stopping) throw new ShopeeRefreshFailedError();
+    const running = this.run(userId, seen);
+    this.inFlight.add(running);
+    try {
+      return await running;
+    } finally {
+      this.inFlight.delete(running);
+    }
+  }
+
+  get isStopping() {
+    return this.stopping;
+  }
+
+  /** Refuses new refreshes and waits for the running ones to be saved. */
+  async shutdown(): Promise<void> {
+    this.stopping = true;
+    await Promise.allSettled([...this.inFlight]);
+  }
+
+  private async run(userId: string, seen?: ShopeeCredential) {
+    const before = seen ?? (await this.credentials.findByUserId(userId));
+    if (!before) throw new ShopeeCredentialNotFoundError();
+
+    const outcome = await this.credentials.withLock<Outcome>(
+      userId,
+      (current) => this.rotate(before, current),
+    );
+    if (outcome === 'missing') throw new ShopeeCredentialNotFoundError();
+    if (outcome === 'failed') throw new ShopeeRefreshFailedError();
+    return connectionStatus(outcome);
+  }
+
+  private async rotate(
+    before: ShopeeCredential,
+    current: ShopeeCredential | null,
+  ): Promise<Locked<Outcome>> {
+    if (!current) return { result: 'missing' };
+    if (current.refreshToken !== before.refreshToken) {
+      return { result: current };
+    }
+    if (failedSince(before, current)) return { result: 'failed' };
+    // Waiting for the lock may have outlived the decision to stop.
+    if (this.stopping) return { result: 'failed' };
+
+    try {
+      const pair = await this.api.refresh(current.refreshToken, current.shopId);
+      const refreshed = {
+        ...current,
+        accessToken: pair.accessToken,
+        refreshToken: pair.refreshToken,
+        expiresAt: expiryFrom(this.now(), pair.expiresIn),
+        refreshFailedAt: null,
+      };
+      return { save: refreshed, result: refreshed };
+    } catch (error) {
+      const rejected = error instanceof ShopeeRejectedError;
+      if (!rejected && !(error instanceof ShopeeUnavailableError)) throw error;
+      // Silence does not mark a shop; on a marked one it still counts as a try.
+      if (!rejected && !current.refreshFailedAt) return { result: 'failed' };
+      return {
+        save: { ...current, refreshFailedAt: this.now() },
+        result: 'failed',
+      };
+    }
+  }
+}
+
+function failedSince(before: ShopeeCredential, current: ShopeeCredential) {
+  return (
+    current.refreshFailedAt?.getTime() !== before.refreshFailedAt?.getTime()
+  );
+}

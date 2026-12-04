@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -6,6 +6,7 @@ import { CheckSyncAccessUseCase } from './application/use-cases/check-sync-acces
 import { ConnectShopUseCase } from './application/use-cases/connect-shop.use-case';
 import { GetAuthorizationUrlUseCase } from './application/use-cases/get-authorization-url.use-case';
 import { GetConnectionStatusUseCase } from './application/use-cases/get-connection-status.use-case';
+import { RefreshCredentialUseCase } from './application/use-cases/refresh-credential.use-case';
 import {
   CONNECTION_STATE,
   type ConnectionState,
@@ -28,6 +29,12 @@ import { ShopeeConnectionController } from './interface/shopee-connection.contro
   exports: [ShopeeAuthGuard, CheckSyncAccessUseCase],
   providers: [
     ShopeeAuthGuard,
+    {
+      provide: RefreshCredentialUseCase,
+      inject: [SHOPEE_CREDENTIAL_REPOSITORY, SHOPEE_API],
+      useFactory: (credentials: ShopeeCredentialRepository, api: ShopeeApi) =>
+        new RefreshCredentialUseCase(credentials, api),
+    },
     {
       provide: CheckSyncAccessUseCase,
       inject: [SHOPEE_CREDENTIAL_REPOSITORY],
@@ -95,4 +102,11 @@ import { ShopeeConnectionController } from './interface/shopee-connection.contro
     },
   ],
 })
-export class ShopeeConnectionModule {}
+export class ShopeeConnectionModule implements OnModuleDestroy {
+  constructor(private readonly refreshCredential: RefreshCredentialUseCase) {}
+
+  /** A rotated pair must reach the database before the process leaves. */
+  onModuleDestroy() {
+    return this.refreshCredential.shutdown();
+  }
+}

@@ -28,4 +28,5 @@ export class ShopeeUnavailableError extends Error {
 export interface ShopeeApi {
   authorizationUrl(redirect: string): string;
   exchangeCode(code: string, shopId: bigint): Promise<AuthorizedTokens>;
+  refresh(refreshToken: string, shopId: bigint): Promise<TokenPair>;
 }

@@ -5,7 +5,10 @@ import {
 } from '../../../../common/errors/shopee.errors';
 import type { PrismaService } from '../../../../common/prisma/prisma.service';
 import type { ShopeeCredential } from '../../domain/shopee-credential.entity';
-import type { ShopeeCredentialRepository } from '../../domain/shopee-credential.repository';
+import type {
+  Locked,
+  ShopeeCredentialRepository,
+} from '../../domain/shopee-credential.repository';
 import type { TokenCipher } from './token-cipher';
 
 // Longer than a Shopee call: Prisma's 5s default would drop a freshly rotated pair.
@@ -22,6 +25,24 @@ export class ShopeeCredentialPrismaRepository implements ShopeeCredentialReposit
       where: { userId },
     });
     return row && this.toEntity(row);
+  }
+
+  withLock<T>(
+    userId: string,
+    work: (credential: ShopeeCredential | null) => Promise<Locked<T>>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, userId);
+      const row = await tx.shopeeCredential.findUnique({ where: { userId } });
+      const { save, result } = await work(row && this.toEntity(row));
+      if (save) {
+        await tx.shopeeCredential.update({
+          where: { userId },
+          data: this.toRow(save),
+        });
+      }
+      return result;
+    }, TRANSACTION);
   }
 
   async connect(credential: ShopeeCredential, retried = false): Promise<void> {

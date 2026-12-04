@@ -71,3 +71,19 @@ export class ShopeeReconnectRequiredError extends DomainError {
     super('The Shopee authorization expired; reconnect the shop');
   }
 }
+
+export class ShopeeCredentialNotFoundError extends DomainError {
+  readonly code = 'shopee_not_connected';
+
+  constructor() {
+    super('There is no Shopee shop to refresh');
+  }
+}
+
+export class ShopeeRefreshFailedError extends DomainError {
+  readonly code = 'shopee_refresh_failed';
+
+  constructor() {
+    super('The Shopee token could not be refreshed');
+  }
+}

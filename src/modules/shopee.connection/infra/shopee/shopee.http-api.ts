@@ -3,6 +3,7 @@ import {
   ShopeeUnavailableError,
   type AuthorizedTokens,
   type ShopeeApi,
+  type TokenPair,
 } from '../../domain/shopee.api';
 import { shopeeSignature } from './shopee.signature';
 
@@ -38,6 +39,14 @@ export class ShopeeHttpApi implements ShopeeApi {
         .filter((id): id is number => Number.isSafeInteger(id))
         .map((id) => BigInt(id)),
     };
+  }
+
+  async refresh(refreshToken: string, shopId: bigint): Promise<TokenPair> {
+    const body = await this.send(
+      this.signedUrl('/api/v2/auth/access_token/get'),
+      this.post({ refresh_token: refreshToken, shop_id: Number(shopId) }),
+    );
+    return this.tokenPair(body);
   }
 
   private tokenPair(body: Body) {

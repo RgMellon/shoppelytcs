@@ -18,8 +18,10 @@ import {
   ShopIdMismatchError,
   DifferentShopNotSupportedError,
   ShopAlreadyConnectedError,
+  ShopeeCredentialNotFoundError,
   ShopeeNotConnectedError,
   ShopeeReconnectRequiredError,
+  ShopeeRefreshFailedError,
   ShopeeRequestFailedError,
 } from '../errors/shopee.errors';
 
@@ -37,6 +39,8 @@ const STATUS_BY_ERROR = new Map<ErrorClass, HttpStatus>([
   [ShopAlreadyConnectedError, HttpStatus.CONFLICT],
   [ShopeeRequestFailedError, HttpStatus.BAD_GATEWAY],
   [ShopeeNotConnectedError, HttpStatus.FORBIDDEN],
+  [ShopeeCredentialNotFoundError, HttpStatus.NOT_FOUND],
+  [ShopeeRefreshFailedError, HttpStatus.BAD_GATEWAY],
   [ShopeeReconnectRequiredError, HttpStatus.FORBIDDEN],
 ]);
 
