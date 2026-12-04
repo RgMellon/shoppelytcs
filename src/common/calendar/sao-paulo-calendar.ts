@@ -1,5 +1,4 @@
-import { DAY_MS } from './sync-window';
-
+export const DAY_MS = 86_400_000;
 export const TIME_ZONE = 'America/Sao_Paulo';
 
 const CLOCK = new Intl.DateTimeFormat('en-US', {

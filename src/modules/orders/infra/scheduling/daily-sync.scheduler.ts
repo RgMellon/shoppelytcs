@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { SyncDueOrdersUseCase } from '../../application/use-cases/sync-due-orders.use-case';
-import { TIME_ZONE } from '../../domain/sao-paulo-calendar';
+import { TIME_ZONE } from '../../../../common/calendar/sao-paulo-calendar';
 
 export const DAILY_SYNC_JOB = 'orders-daily-sync';
 

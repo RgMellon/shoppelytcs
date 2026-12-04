@@ -1,4 +1,7 @@
-import { endOfYesterday, startOfDaysAgo } from './sao-paulo-calendar';
+import {
+  endOfYesterday,
+  startOfDaysAgo,
+} from '../../../common/calendar/sao-paulo-calendar';
 import type { SyncLog } from './sync-log';
 import type { TimeWindow } from './sync-window';
 

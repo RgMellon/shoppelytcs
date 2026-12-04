@@ -2,7 +2,10 @@ import { InvalidDateRangeError } from '../../../../common/errors/orders.errors';
 import { offsetOf, type PageRequest } from '../../../../common/pagination';
 import type { Order } from '../../domain/order';
 import type { OrderRepository } from '../../domain/order.repository';
-import { addDays, startOfDay } from '../../domain/sao-paulo-calendar';
+import {
+  addDays,
+  startOfDay,
+} from '../../../../common/calendar/sao-paulo-calendar';
 import type { OrderAccess } from '../order-access';
 
 const FIRST_DAY = '1970-01-01';

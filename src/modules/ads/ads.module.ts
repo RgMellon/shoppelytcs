@@ -1,0 +1,51 @@
+import { Module } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { type Pacer, sleep } from '../../common/shopee/pacer';
+import { PacerModule, SHOPEE_PACER } from '../../common/shopee/pacer.module';
+import { ConnectedShopQuery } from '../shopee.connection/application/connected-shop.query';
+import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.gateway';
+import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
+import { AdAccess } from './application/ad-access';
+import { GetCampaignPerformanceUseCase } from './application/use-cases/get-campaign-performance.use-case';
+import { SyncAdsUseCase } from './application/use-cases/sync-ads.use-case';
+import { AD_REPOSITORY, type AdRepository } from './domain/ad.repository';
+import { AD_SOURCE, type AdSource } from './domain/ad.source';
+import { AdPrismaRepository } from './infra/persistence/ad.prisma.repository';
+import { ShopeeAdApi } from './infra/shopee/shopee.ad-api';
+import { AdsController } from './interface/ads.controller';
+
+@Module({
+  imports: [ShopeeConnectionModule, PacerModule],
+  controllers: [AdsController],
+  providers: [
+    {
+      provide: AD_REPOSITORY,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) => new AdPrismaRepository(prisma),
+    },
+    {
+      provide: AD_SOURCE,
+      inject: [ShopeeShopGateway, SHOPEE_PACER],
+      useFactory: (gateway: ShopeeShopGateway, pacer: Pacer) =>
+        new ShopeeAdApi(gateway, pacer, sleep),
+    },
+    {
+      provide: AdAccess,
+      inject: [ConnectedShopQuery],
+      useFactory: (shops: ConnectedShopQuery) => new AdAccess(shops),
+    },
+    {
+      provide: SyncAdsUseCase,
+      inject: [AD_REPOSITORY, AD_SOURCE],
+      useFactory: (ads: AdRepository, source: AdSource) =>
+        new SyncAdsUseCase(ads, source),
+    },
+    {
+      provide: GetCampaignPerformanceUseCase,
+      inject: [AD_REPOSITORY, AdAccess],
+      useFactory: (ads: AdRepository, access: AdAccess) =>
+        new GetCampaignPerformanceUseCase(ads, access),
+    },
+  ],
+})
+export class AdsModule {}

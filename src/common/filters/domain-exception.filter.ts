@@ -5,6 +5,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { CampaignNotFoundError } from '../errors/ads.errors';
 import {
   EmailAlreadyRegisteredError,
   InvalidCredentialsError,
@@ -62,6 +63,7 @@ const STATUS_BY_ERROR = new Map<ErrorClass, HttpStatus>([
   [SyncAlreadyRunningError, HttpStatus.CONFLICT],
   [OrderNotFoundError, HttpStatus.NOT_FOUND],
   [InvalidDateRangeError, HttpStatus.BAD_REQUEST],
+  [CampaignNotFoundError, HttpStatus.NOT_FOUND],
 ]);
 
 @Catch(DomainError)
