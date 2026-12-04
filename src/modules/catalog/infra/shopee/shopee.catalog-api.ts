@@ -36,7 +36,7 @@ export class ShopeeCatalogApi implements CatalogSource {
   ) {}
 
   async open(userId: string): Promise<CatalogSession> {
-    const session = await this.gateway.session(userId);
+    const session = await this.gateway.session(userId, () => this.pacer.wait());
     return {
       shopId: session.shopId,
       listActiveItemIds: () => this.listActiveItemIds(session),
@@ -57,6 +57,7 @@ export class ShopeeCatalogApi implements CatalogSource {
       const announcesNone = page.total_count === 0 && !hasNext;
       const items =
         page.item === undefined && announcesNone ? [] : records(page.item);
+      if (!offset && !items.length && !announcesNone) malformed();
       if (hasNext && !items.length) malformed();
       for (const item of items) ids.add(String(integer(item.item_id)));
       if (!hasNext) return [...ids];
@@ -99,7 +100,6 @@ export class ShopeeCatalogApi implements CatalogSource {
     query: Record<string, string>,
   ): Promise<Payload> {
     for (let tries = 0; ; tries += 1) {
-      await this.pacer.wait();
       try {
         const body = await session.request({
           method: 'GET',

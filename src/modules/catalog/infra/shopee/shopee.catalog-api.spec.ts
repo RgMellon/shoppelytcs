@@ -11,14 +11,13 @@ function setup(answer: (request: ShopRequest) => object) {
   let paced = 0;
   const api = new ShopeeCatalogApi(
     {
-      session: () =>
+      session: (_: string, beforeCall?: () => Promise<void>) =>
         Promise.resolve({
           shopId: 55n,
-          request: (request: ShopRequest) => {
+          request: async (request: ShopRequest) => {
+            await beforeCall?.();
             requests.push(request);
-            return Promise.resolve().then(() => ({
-              response: answer(request),
-            }));
+            return { response: answer(request) };
           },
         }),
     },
@@ -77,6 +76,10 @@ describe('ShopeeCatalogApi', () => {
     [
       'products announced but no list',
       { total_count: 3, has_next_page: false },
+    ],
+    [
+      'an empty list that announces products',
+      { item: [], total_count: 2, has_next_page: false },
     ],
     ['another page but no item', { item: [], has_next_page: true }],
   ])('rejects a listing page with %s', async (_, page) => {
