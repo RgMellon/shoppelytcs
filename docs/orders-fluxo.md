@@ -1,7 +1,7 @@
 # Fluxo e regras de Orders
 
-> **Proposta, ainda não implementada.** Descreve o plano do módulo à espera de aprovação. Os pontos
-> marcados com `*` dependem de um comportamento da Shopee que não foi observado na loja.
+Como o módulo `orders` funciona. Os pontos marcados com `*` dependem de um comportamento da Shopee
+que não foi observado na loja.
 
 ## Caminho de uma requisição
 
