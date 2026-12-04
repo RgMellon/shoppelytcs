@@ -16,6 +16,12 @@ export class InMemoryCredentials implements ShopeeCredentialRepository {
   readonly rows = new Map<string, ShopeeCredential>();
   private queue: Promise<unknown> = Promise.resolve();
 
+  listShops() {
+    return Promise.resolve(
+      [...this.rows.values()].map(({ userId, shopId }) => ({ userId, shopId })),
+    );
+  }
+
   listExpiringBefore(limit: Date) {
     return Promise.resolve(
       [...this.rows.values()].filter((row) => row.expiresAt < limit),

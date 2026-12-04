@@ -6,6 +6,7 @@ import { validateEnv } from './common/config/env';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { OrdersModule } from './modules/orders/orders.module';
 import { ShopeeConnectionModule } from './modules/shopee.connection/shopee-connection.module';
 
 @Module({
@@ -17,6 +18,7 @@ import { ShopeeConnectionModule } from './modules/shopee.connection/shopee-conne
     AuthModule,
     ShopeeConnectionModule,
     CatalogModule,
+    OrdersModule,
   ],
 })
 export class AppModule {}

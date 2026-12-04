@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { Pacer, sleep } from '../../common/shopee/pacer';
+import { type Pacer, sleep } from '../../common/shopee/pacer';
+import { PacerModule, SHOPEE_PACER } from '../../common/shopee/pacer.module';
 import { ConnectedShopQuery } from '../shopee.connection/application/connected-shop.query';
 import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.gateway';
 import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
@@ -22,10 +23,8 @@ import { CatalogPrismaRepository } from './infra/persistence/catalog.prisma.repo
 import { ShopeeCatalogApi } from './infra/shopee/shopee.catalog-api';
 import { CatalogController } from './interface/catalog.controller';
 
-const CALL_INTERVAL_MS = 120;
-
 @Module({
-  imports: [ShopeeConnectionModule],
+  imports: [ShopeeConnectionModule, PacerModule],
   controllers: [CatalogController],
   providers: [
     {
@@ -36,9 +35,9 @@ const CALL_INTERVAL_MS = 120;
     },
     {
       provide: CATALOG_SOURCE,
-      inject: [ShopeeShopGateway],
-      useFactory: (gateway: ShopeeShopGateway) =>
-        new ShopeeCatalogApi(gateway, new Pacer(CALL_INTERVAL_MS), sleep),
+      inject: [ShopeeShopGateway, SHOPEE_PACER],
+      useFactory: (gateway: ShopeeShopGateway, pacer: Pacer) =>
+        new ShopeeCatalogApi(gateway, pacer, sleep),
     },
     {
       provide: CatalogAccess,

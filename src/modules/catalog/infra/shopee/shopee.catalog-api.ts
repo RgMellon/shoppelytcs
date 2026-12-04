@@ -10,6 +10,7 @@ import {
   text,
   type Payload,
 } from '../../../../common/shopee/payload';
+import { withRetries } from '../../../../common/shopee/retry';
 import type { ShopeeShopGateway } from '../../../shopee.connection/application/shopee-shop.gateway';
 import type {
   CatalogSession,
@@ -23,7 +24,6 @@ import {
 } from '../../domain/product';
 
 const PAGE_SIZE = 100;
-const RETRY_DELAYS_MS = [1_000, 3_000];
 
 type Gateway = Pick<ShopeeShopGateway, 'session'>;
 type ShopSession = Awaited<ReturnType<Gateway['session']>>;
@@ -94,27 +94,19 @@ export class ShopeeCatalogApi implements CatalogSource {
     );
   }
 
-  private async get(
+  private get(
     session: ShopSession,
     endpoint: string,
     query: Record<string, string>,
   ): Promise<Payload> {
-    for (let tries = 0; ; tries += 1) {
-      try {
-        const body = await session.request({
-          method: 'GET',
-          path: `/api/v2/product/${endpoint}`,
-          query,
-        });
-        return record(body.response);
-      } catch (error) {
-        const retriable =
-          error instanceof ShopeeRequestFailedError &&
-          error.shopeeError !== 'unexpected_response';
-        if (!retriable || tries === RETRY_DELAYS_MS.length) throw error;
-        await this.pause(RETRY_DELAYS_MS[tries]);
-      }
-    }
+    return withRetries(async () => {
+      const body = await session.request({
+        method: 'GET',
+        path: `/api/v2/product/${endpoint}`,
+        query,
+      });
+      return record(body.response);
+    }, this.pause);
   }
 }
 
