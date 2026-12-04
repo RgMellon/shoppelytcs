@@ -10,6 +10,7 @@ import {
   InvalidCredentialsError,
   InvalidPasswordError,
 } from '../errors/auth.errors';
+import { ProductNotFoundError } from '../errors/catalog.errors';
 import { DomainError } from '../errors/domain.error';
 import {
   InvalidCallbackError,
@@ -23,6 +24,7 @@ import {
   ShopeeReconnectRequiredError,
   ShopeeRefreshFailedError,
   ShopeeRequestFailedError,
+  ShopeeShopChangedError,
 } from '../errors/shopee.errors';
 
 type ErrorClass = abstract new (...args: any[]) => DomainError;
@@ -42,6 +44,8 @@ const STATUS_BY_ERROR = new Map<ErrorClass, HttpStatus>([
   [ShopeeCredentialNotFoundError, HttpStatus.NOT_FOUND],
   [ShopeeRefreshFailedError, HttpStatus.BAD_GATEWAY],
   [ShopeeReconnectRequiredError, HttpStatus.FORBIDDEN],
+  [ShopeeShopChangedError, HttpStatus.CONFLICT],
+  [ProductNotFoundError, HttpStatus.NOT_FOUND],
 ]);
 
 @Catch(DomainError)

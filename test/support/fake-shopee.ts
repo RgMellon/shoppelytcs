@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 
 export interface FakeCall {
+  method: string;
   path: string;
   query: Record<string, string>;
   body: Record<string, unknown>;
@@ -37,6 +38,7 @@ export class FakeShopee {
       request.on('end', () => {
         const url = new URL(request.url!, 'http://fake');
         const call = {
+          method: request.method!,
           path: url.pathname,
           query: Object.fromEntries(url.searchParams),
           body: raw ? (JSON.parse(raw) as Record<string, unknown>) : {},

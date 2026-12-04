@@ -1,0 +1,56 @@
+import { Module } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { Pacer, sleep } from '../../common/shopee/pacer';
+import { ConnectedShopQuery } from '../shopee.connection/application/connected-shop.query';
+import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.gateway';
+import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
+import { CatalogAccess } from './application/catalog-access';
+import { GetProductUseCase } from './application/use-cases/get-product.use-case';
+import { SyncCatalogUseCase } from './application/use-cases/sync-catalog.use-case';
+import {
+  CATALOG_REPOSITORY,
+  type CatalogRepository,
+} from './domain/catalog.repository';
+import { CATALOG_SOURCE, type CatalogSource } from './domain/catalog.source';
+import { CatalogPrismaRepository } from './infra/persistence/catalog.prisma.repository';
+import { ShopeeCatalogApi } from './infra/shopee/shopee.catalog-api';
+import { CatalogController } from './interface/catalog.controller';
+
+const CALL_INTERVAL_MS = 120;
+
+@Module({
+  imports: [ShopeeConnectionModule],
+  controllers: [CatalogController],
+  providers: [
+    {
+      provide: CATALOG_REPOSITORY,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) =>
+        new CatalogPrismaRepository(prisma),
+    },
+    {
+      provide: CATALOG_SOURCE,
+      inject: [ShopeeShopGateway],
+      useFactory: (gateway: ShopeeShopGateway) =>
+        new ShopeeCatalogApi(gateway, new Pacer(CALL_INTERVAL_MS), sleep),
+    },
+    {
+      provide: CatalogAccess,
+      inject: [ConnectedShopQuery],
+      useFactory: (shops: ConnectedShopQuery) => new CatalogAccess(shops),
+    },
+    {
+      provide: SyncCatalogUseCase,
+      inject: [CATALOG_REPOSITORY, CATALOG_SOURCE],
+      useFactory: (catalog: CatalogRepository, source: CatalogSource) =>
+        new SyncCatalogUseCase(catalog, source),
+    },
+    {
+      provide: GetProductUseCase,
+      inject: [CATALOG_REPOSITORY, CatalogAccess],
+      useFactory: (catalog: CatalogRepository, access: CatalogAccess) =>
+        new GetProductUseCase(catalog, access),
+    },
+  ],
+})
+export class CatalogModule {}

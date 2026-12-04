@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { validateEnv } from './common/config/env';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { CatalogModule } from './modules/catalog/catalog.module';
 import { ShopeeConnectionModule } from './modules/shopee.connection/shopee-connection.module';
 
 @Module({
@@ -15,6 +16,7 @@ import { ShopeeConnectionModule } from './modules/shopee.connection/shopee-conne
     PrismaModule,
     AuthModule,
     ShopeeConnectionModule,
+    CatalogModule,
   ],
 })
 export class AppModule {}
