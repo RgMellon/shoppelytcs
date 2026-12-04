@@ -81,6 +81,71 @@ flowchart TD
 
 Loja recém-conectada não busca histórico sozinha: é preciso um sync manual.
 
+Um sync manual só aumenta a cobertura se começar no início dela ou antes. Um mais curto, sozinho, não
+a muda: ele busca por data de criação e não veria mudanças em pedidos mais antigos.
+
+## Fiquei dias sem usar: perco dados?
+
+Não, se a parada for de até 90 dias e depois dela rodar um sync (manual ou o job). Só ligar o
+servidor não busca nada.
+
+| Situação | Recupera os dias parados? |
+| --- | --- |
+| Só ligar o servidor | não |
+| `POST /orders/sync` | sim, antes do sync pedido |
+| Servidor ligado às 02:00 | sim, pelo job |
+
+### Exemplo: último sync no dia 01, retorno no dia 11 com `{ "days": 7 }`
+
+```mermaid
+sequenceDiagram
+    actor U as Usuário
+    participant O as modules/orders
+    participant X as API Shopee
+    U->>O: dia 11, POST /orders/sync com days 7
+    O->>O: cobertura termina no dia 01, antes de ontem
+    O->>X: 1. pedidos ALTERADOS do dia 01 ao fim do dia 10
+    O->>O: grava pedidos e o log scheduled
+    O->>X: 2. pedidos CRIADOS do dia 04 ao dia 11
+    O->>O: grava pedidos e o log manual
+    O-->>U: log manual
+```
+
+```mermaid
+gantt
+    title Retorno depois de 10 dias parado
+    dateFormat YYYY-MM-DD
+    axisFormat %d
+    section 1. Recuperação automática
+    Alterados do dia 01 ao dia 10 :2026-12-01, 2026-12-11
+    section 2. Sync manual com days 7
+    Criados do dia 04 ao dia 11 :2026-12-04, 2026-12-12
+```
+
+O parâmetro `days` não limita a recuperação: os pedidos criados nos dias 02 e 03, fora dos 7 dias
+pedidos, entram pela etapa 1.
+
+| Etapa | Período | Busca por | Log |
+| --- | --- | --- | --- |
+| Recuperação | de onde parou até o fim de ontem (no mínimo os últimos 7 dias, no máximo 90) | data de alteração | `scheduled` |
+| Sync manual | os `days` pedidos, até agora | data de criação | `manual` |
+
+A recuperação só roda quando a cobertura termina antes do fim de ontem. Um segundo sync no mesmo
+dia, depois de uma recuperação que listou tudo, faz só o que foi pedido.
+
+### Limites
+
+- Parada de mais de 90 dias recupera só os últimos 90, e a cobertura recomeça ali.
+- Loja nunca sincronizada não tem o que recuperar: o primeiro sync manual traz só os `days` pedidos.
+- Com a conexão vencida, o sync responde 403 e nada roda. É preciso reconectar a loja antes.
+- Se a listagem da recuperação falhar, o log dela não conta para a cobertura, e o sync manual roda
+  mesmo assim. A próxima tentativa recupera de novo a partir do mesmo ponto, a menos que o sync
+  manual tenha começado no início da cobertura ou antes.
+- A recuperação vai até o fim de ontem. Uma mudança feita hoje em um pedido anterior aos `days`
+  pedidos entra no próximo job.
+- Com a Shopee fora do ar, as duas etapas tentam, e a resposta demora mais.
+- Nenhum pedido é apagado.
+
 ## O que conta como venda
 
 ```mermaid
@@ -137,3 +202,21 @@ stateDiagram-v2
 | `coveredFrom`, `lastSyncedAt` | início e fim da cobertura |
 | `complete` | `false` quando os dados não cobrem o período pedido até ontem |
 | `failedOrders` | pedidos que ainda não puderam ser gravados |
+
+## Três coisas que parecem status
+
+| O quê | Valores | Onde fica | Onde aparece |
+| --- | --- | --- | --- |
+| `complete` | `true` ou `false` | não é gravado: é calculado a cada consulta a partir dos logs | `GET /orders/summary` |
+| Status do pedido | o que a Shopee mandar (`COMPLETED`, `CANCELLED`...) | `orders.status` | `GET /orders` e `GET /orders/:orderSn` |
+| Status do sync | `success`, `partial`, `failed` ou nulo (sem terminar) | `order_sync_logs.status` | `GET /orders/sync/logs` |
+
+```mermaid
+flowchart LR
+    L[(order_sync_logs)] --> C["Cobertura: de X até Y"]
+    C --> Q{"X até o início do período e Y até o fim de ontem?"}
+    Q -- sim --> T["complete: true"]
+    Q -- não --> F["complete: false"]
+```
+
+`complete: false` é um aviso: nenhum dado é apagado nem alterado por causa dele.
