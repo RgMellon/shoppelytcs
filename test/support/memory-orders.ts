@@ -44,6 +44,18 @@ export class MemoryOrders implements OrderRepository {
     return Promise.resolve({ ...log });
   }
 
+  findOrders() {
+    return Promise.resolve({ orders: this.saved, total: this.saved.length });
+  }
+
+  findCreatedWithin() {
+    return Promise.resolve(this.saved);
+  }
+
+  finishedLogs() {
+    return Promise.resolve(this.logs.filter((log) => log.finishedAt));
+  }
+
   findLogs(_: OrderOwner, { skip, take }: Slice) {
     const logs = [...this.logs].reverse().slice(skip, skip + take);
     return Promise.resolve({ logs, total: this.logs.length });

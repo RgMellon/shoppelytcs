@@ -10,7 +10,11 @@ import {
   type OrderItem,
   type OrderOwner,
 } from '../../domain/order';
-import type { OrderRepository, Slice } from '../../domain/order.repository';
+import type {
+  OrderQuery,
+  OrderRepository,
+  Slice,
+} from '../../domain/order.repository';
 import type {
   NewSyncLog,
   SyncError,
@@ -19,6 +23,7 @@ import type {
   SyncStatus,
   SyncTrigger,
 } from '../../domain/sync-log';
+import type { TimeWindow } from '../../domain/sync-window';
 
 const WITH_ITEMS = {
   items: { orderBy: [{ itemId: 'asc' as const }, { modelId: 'asc' as const }] },
@@ -54,6 +59,54 @@ export class OrderPrismaRepository implements OrderRepository {
       include: WITH_ITEMS,
     });
     return row && toOrder(row);
+  }
+
+  async findOrders(
+    { userId, shopId }: OrderOwner,
+    { status, createdFrom, createdBefore, skip, take }: OrderQuery,
+  ) {
+    const where = {
+      userId,
+      shopId,
+      status,
+      createTime: { gte: createdFrom, lt: createdBefore },
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.order.findMany({
+        where,
+        include: WITH_ITEMS,
+        orderBy: [{ createTime: 'desc' }, { orderSn: 'asc' }],
+        skip,
+        take,
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+    return { orders: rows.map(toOrder), total };
+  }
+
+  async findCreatedWithin(
+    { userId, shopId }: OrderOwner,
+    { from, to }: TimeWindow,
+    statuses: string[],
+  ) {
+    const rows = await this.prisma.order.findMany({
+      where: {
+        userId,
+        shopId,
+        status: { in: statuses },
+        createTime: { gte: from, lte: to },
+      },
+      include: WITH_ITEMS,
+    });
+    return rows.map(toOrder);
+  }
+
+  async finishedLogs({ userId, shopId }: OrderOwner) {
+    const rows = await this.prisma.orderSyncLog.findMany({
+      where: { userId, shopId, finishedAt: { not: null } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toLog);
   }
 
   async startLog({ userId, shopId }: OrderOwner, log: NewSyncLog) {

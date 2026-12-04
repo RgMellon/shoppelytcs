@@ -17,7 +17,10 @@ import {
   VariantNotFoundError,
 } from '../errors/catalog.errors';
 import { DomainError } from '../errors/domain.error';
-import { OrderNotFoundError } from '../errors/orders.errors';
+import {
+  InvalidDateRangeError,
+  OrderNotFoundError,
+} from '../errors/orders.errors';
 import { SyncAlreadyRunningError } from '../errors/sync.errors';
 import {
   InvalidCallbackError,
@@ -58,6 +61,7 @@ const STATUS_BY_ERROR = new Map<ErrorClass, HttpStatus>([
   [EmptyCostError, HttpStatus.BAD_REQUEST],
   [SyncAlreadyRunningError, HttpStatus.CONFLICT],
   [OrderNotFoundError, HttpStatus.NOT_FOUND],
+  [InvalidDateRangeError, HttpStatus.BAD_REQUEST],
 ]);
 
 @Catch(DomainError)

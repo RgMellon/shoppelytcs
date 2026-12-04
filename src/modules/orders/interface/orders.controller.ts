@@ -12,7 +12,12 @@ import { CurrentUserId } from '../../../common/auth/current-user.decorator';
 import { PaginationDto } from '../../../common/http/pagination.dto';
 import { ShopeeAuthGuard } from '../../shopee.connection/interface/shopee-auth.guard';
 import { GetOrderUseCase } from '../application/use-cases/get-order.use-case';
+import { ListOrdersUseCase } from '../application/use-cases/list-orders.use-case';
 import { ListSyncLogsUseCase } from '../application/use-cases/list-sync-logs.use-case';
+import { SummarizeSalesUseCase } from '../application/use-cases/summarize-sales.use-case';
+import { ListOrdersDto } from './dto/list-orders.dto';
+import { OrderListItemDto } from './dto/order-list-item.dto';
+import { SummaryQueryDto } from './dto/summary.dto';
 import { SyncOrdersUseCase } from '../application/use-cases/sync-orders.use-case';
 import { OrderDto } from './dto/order.dto';
 import { SyncLogDto } from './dto/sync-log.dto';
@@ -25,6 +30,8 @@ export class OrdersController {
     private readonly syncOrders: SyncOrdersUseCase,
     private readonly getOrder: GetOrderUseCase,
     private readonly listSyncLogs: ListSyncLogsUseCase,
+    private readonly listOrders: ListOrdersUseCase,
+    private readonly summarizeSales: SummarizeSalesUseCase,
   ) {}
 
   @UseGuards(ShopeeAuthGuard)
@@ -44,6 +51,20 @@ export class OrdersController {
   ) {
     const page = await this.listSyncLogs.execute(userId, query);
     return { ...page, items: page.items.map((log) => SyncLogDto.from(log)) };
+  }
+
+  @Get()
+  async orders(@CurrentUserId() userId: string, @Query() query: ListOrdersDto) {
+    const page = await this.listOrders.execute(userId, query);
+    return {
+      ...page,
+      items: page.items.map((order) => OrderListItemDto.from(order)),
+    };
+  }
+
+  @Get('summary')
+  summary(@CurrentUserId() userId: string, @Query() query: SummaryQueryDto) {
+    return this.summarizeSales.execute(userId, query.period);
   }
 
   @Get(':orderSn')
