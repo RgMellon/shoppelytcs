@@ -1,6 +1,13 @@
 import type { CatalogOwner, Product, SyncedProduct } from './product';
+import type { CatalogState, SyncSummary } from './sync-run';
 
 export const CATALOG_REPOSITORY = Symbol('CATALOG_REPOSITORY');
+
+export interface FinishedRun {
+  finishedAt: Date;
+  summary: SyncSummary;
+  coveredCatalog: boolean;
+}
 
 export interface CatalogRepository {
   saveProduct(
@@ -9,4 +16,9 @@ export interface CatalogRepository {
     syncedAt: Date,
   ): Promise<void>;
   findProduct(owner: CatalogOwner, itemId: string): Promise<Product | null>;
+  listPresentItemIds(owner: CatalogOwner): Promise<string[]>;
+  deactivate(owner: CatalogOwner, itemIds: string[]): Promise<void>;
+  startRun(owner: CatalogOwner, startedAt: Date): Promise<void>;
+  finishRun(owner: CatalogOwner, run: FinishedRun): Promise<void>;
+  state(owner: CatalogOwner): Promise<CatalogState>;
 }

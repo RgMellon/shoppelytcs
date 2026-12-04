@@ -149,4 +149,108 @@ describe('Catalog sync (e2e)', () => {
     });
     expect(shopee.calls).toEqual([]);
   });
+
+  it('updates rows in place and keeps what left the shop', async () => {
+    const { bearer } = await connected();
+    await sync(bearer).expect(200);
+    const prisma = app.get(PrismaService);
+    const black = await prisma.productVariant.findFirstOrThrow({
+      where: { modelId: 11n },
+    });
+    await prisma.productCost.create({
+      data: { variantId: black.id, filamentCost: 5 },
+    });
+
+    catalog.products = [
+      { ...vase, name: 'Vaso novo', models: [vase.models[1]] },
+    ];
+    expect((await sync(bearer).expect(200)).body).toMatchObject({
+      status: 'success',
+      productsDeactivated: 1,
+    });
+    expect((await get(bearer, '/catalog/products/100')).body).toMatchObject({
+      name: 'Vaso novo',
+      variants: [{ modelId: '12' }],
+    });
+    expect((await get(bearer, '/catalog/products/200')).body).toMatchObject({
+      status: 'INACTIVE',
+    });
+    expect((await get(bearer, '/catalog/sync/status')).body).toMatchObject({
+      totalProducts: 1,
+      totalVariants: 1,
+    });
+
+    catalog.products = [vase, hook];
+    await sync(bearer).expect(200);
+    expect(await prisma.product.count()).toBe(2);
+    expect(await prisma.productVariant.count()).toBe(3);
+    expect(
+      await prisma.productCost.findMany({ where: { variantId: black.id } }),
+    ).toHaveLength(1);
+    expect((await get(bearer, '/catalog/products/200')).body).toMatchObject({
+      status: 'NORMAL',
+    });
+  });
+
+  it('reports the last sync, also for a shop without products', async () => {
+    const { bearer } = await connected();
+    const status = async () =>
+      (await get(bearer, '/catalog/sync/status').expect(200)).body as {
+        lastSyncedAt: string | null;
+      };
+    expect(await status()).toEqual({
+      lastSyncedAt: null,
+      lastRun: null,
+      totalProducts: 0,
+      totalVariants: 0,
+    });
+
+    catalog.products = [];
+    await sync(bearer).expect(200);
+    const first = (await status()).lastSyncedAt;
+    expect(first).not.toBeNull();
+
+    catalog.failing = (call) => call.path.endsWith('/get_item_list');
+    const failed = await sync(bearer).expect(502);
+    expect(failed.body).toMatchObject({ code: 'shopee_request_failed' });
+    expect(await status()).toMatchObject({
+      lastSyncedAt: first,
+      lastRun: {
+        status: 'failed',
+        errors: [{ itemId: null, code: 'error_server' }],
+      },
+    });
+  });
+
+  it('names the failed product without leaking the request', async () => {
+    const { bearer } = await connected();
+    catalog.failing = (call) => call.query.item_id === '200';
+    const body = (await sync(bearer).expect(200)).body as object;
+    expect(body).toMatchObject({
+      status: 'partial',
+      errors: [{ itemId: '200', code: 'error_server' }],
+    });
+    expect(JSON.stringify(body)).not.toMatch(/sign=|access_token|127\.0\.0\.1/);
+  });
+
+  it('stops without writing more when the shop changes mid-sync', async () => {
+    const { bearer, userId } = await connected();
+    const prisma = app.get(PrismaService);
+    const answer = shopee.answer;
+    let change: Promise<unknown> = Promise.resolve();
+    shopee.answer = (call) => {
+      if (call.path.endsWith('/get_item_list')) {
+        change = prisma.shopeeCredential
+          .update({ where: { userId }, data: { shopId: 77n } })
+          .then(() => undefined);
+        return { ...answer(call), delayMs: 300 };
+      }
+      return answer(call);
+    };
+    expect((await sync(bearer).expect(409)).body).toMatchObject({
+      code: 'shopee_shop_changed',
+    });
+    await change;
+    expect(await prisma.product.count()).toBe(0);
+  });
 });

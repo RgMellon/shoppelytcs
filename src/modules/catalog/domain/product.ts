@@ -1,4 +1,5 @@
 export const ACTIVE_STATUS = 'NORMAL';
+export const INACTIVE_STATUS = 'INACTIVE';
 export const DEFAULT_MODEL_ID = '0';
 
 export interface CatalogOwner {

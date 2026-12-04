@@ -12,6 +12,7 @@ import {
 } from '../errors/auth.errors';
 import { ProductNotFoundError } from '../errors/catalog.errors';
 import { DomainError } from '../errors/domain.error';
+import { SyncAlreadyRunningError } from '../errors/sync.errors';
 import {
   InvalidCallbackError,
   MainAccountNotSupportedError,
@@ -46,6 +47,7 @@ const STATUS_BY_ERROR = new Map<ErrorClass, HttpStatus>([
   [ShopeeReconnectRequiredError, HttpStatus.FORBIDDEN],
   [ShopeeShopChangedError, HttpStatus.CONFLICT],
   [ProductNotFoundError, HttpStatus.NOT_FOUND],
+  [SyncAlreadyRunningError, HttpStatus.CONFLICT],
 ]);
 
 @Catch(DomainError)

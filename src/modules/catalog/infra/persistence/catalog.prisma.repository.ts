@@ -1,16 +1,23 @@
 import type {
+  CatalogSyncState as StateRow,
   Prisma,
   Product as ProductRow,
   ProductVariant as VariantRow,
 } from '@prisma/client';
 import type { PrismaService } from '../../../../common/prisma/prisma.service';
-import type { CatalogRepository } from '../../domain/catalog.repository';
 import type {
-  CatalogOwner,
-  Product,
-  SyncedProduct,
-  Variant,
+  CatalogRepository,
+  FinishedRun,
+} from '../../domain/catalog.repository';
+import {
+  ACTIVE_STATUS,
+  INACTIVE_STATUS,
+  type CatalogOwner,
+  type Product,
+  type SyncedProduct,
+  type Variant,
 } from '../../domain/product';
+import type { SyncError, SyncRun, SyncStatus } from '../../domain/sync-run';
 
 const WITH_VARIANTS = {
   variants: { orderBy: { modelId: 'asc' } },
@@ -64,6 +71,86 @@ export class CatalogPrismaRepository implements CatalogRepository {
     });
     return row && toProduct(row);
   }
+
+  async listPresentItemIds({ userId, shopId }: CatalogOwner) {
+    const rows = await this.prisma.product.findMany({
+      where: { userId, shopId, NOT: { status: INACTIVE_STATUS } },
+      select: { itemId: true },
+    });
+    return rows.map((row) => row.itemId.toString());
+  }
+
+  async deactivate({ userId, shopId }: CatalogOwner, itemIds: string[]) {
+    await this.prisma.product.updateMany({
+      where: { userId, shopId, itemId: { in: itemIds.map(BigInt) } },
+      data: { status: INACTIVE_STATUS },
+    });
+  }
+
+  async startRun({ userId, shopId }: CatalogOwner, startedAt: Date) {
+    const run = {
+      startedAt,
+      finishedAt: null,
+      status: null,
+      productsFound: 0,
+      productsSaved: 0,
+      variantsSaved: 0,
+      productsFailed: 0,
+      productsDeactivated: 0,
+      errors: [],
+    };
+    await this.prisma.catalogSyncState.upsert({
+      where: { userId_shopId: { userId, shopId } },
+      create: { userId, shopId, ...run },
+      update: run,
+    });
+  }
+
+  async finishRun(
+    { userId, shopId }: CatalogOwner,
+    { finishedAt, summary, coveredCatalog }: FinishedRun,
+  ) {
+    await this.prisma.catalogSyncState.update({
+      where: { userId_shopId: { userId, shopId } },
+      data: {
+        ...summary,
+        errors: summary.errors.map((error) => ({ ...error })),
+        finishedAt,
+        ...(coveredCatalog && { lastSyncedAt: finishedAt }),
+      },
+    });
+  }
+
+  async state({ userId, shopId }: CatalogOwner) {
+    const product = { userId, shopId, status: ACTIVE_STATUS };
+    const [row, totalProducts, totalVariants] = await Promise.all([
+      this.prisma.catalogSyncState.findUnique({
+        where: { userId_shopId: { userId, shopId } },
+      }),
+      this.prisma.product.count({ where: product }),
+      this.prisma.productVariant.count({ where: { isActive: true, product } }),
+    ]);
+    return {
+      lastSyncedAt: row?.lastSyncedAt ?? null,
+      lastRun: row && toRun(row),
+      totalProducts,
+      totalVariants,
+    };
+  }
+}
+
+function toRun(row: StateRow): SyncRun {
+  return {
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
+    status: row.status as SyncStatus | null,
+    productsFound: row.productsFound,
+    productsSaved: row.productsSaved,
+    variantsSaved: row.variantsSaved,
+    productsFailed: row.productsFailed,
+    productsDeactivated: row.productsDeactivated,
+    errors: row.errors as unknown as SyncError[],
+  };
 }
 
 function toProduct(row: ProductRow & { variants: VariantRow[] }): Product {

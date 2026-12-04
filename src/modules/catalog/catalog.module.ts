@@ -6,6 +6,7 @@ import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.
 import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
 import { CatalogAccess } from './application/catalog-access';
 import { GetProductUseCase } from './application/use-cases/get-product.use-case';
+import { GetSyncStatusUseCase } from './application/use-cases/get-sync-status.use-case';
 import { SyncCatalogUseCase } from './application/use-cases/sync-catalog.use-case';
 import {
   CATALOG_REPOSITORY,
@@ -44,6 +45,12 @@ const CALL_INTERVAL_MS = 120;
       inject: [CATALOG_REPOSITORY, CATALOG_SOURCE],
       useFactory: (catalog: CatalogRepository, source: CatalogSource) =>
         new SyncCatalogUseCase(catalog, source),
+    },
+    {
+      provide: GetSyncStatusUseCase,
+      inject: [CATALOG_REPOSITORY, CatalogAccess],
+      useFactory: (catalog: CatalogRepository, access: CatalogAccess) =>
+        new GetSyncStatusUseCase(catalog, access),
     },
     {
       provide: GetProductUseCase,

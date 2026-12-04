@@ -1,4 +1,8 @@
-import type { CatalogRepository } from '../../src/modules/catalog/domain/catalog.repository';
+import { ShopeeRequestFailedError } from '../../src/common/errors/shopee.errors';
+import type {
+  CatalogRepository,
+  FinishedRun,
+} from '../../src/modules/catalog/domain/catalog.repository';
 import type {
   CatalogSource,
   ProductDetail,
@@ -26,6 +30,39 @@ export class FakeCatalogRepository implements CatalogRepository {
     return Promise.resolve(this.products.get(itemId) ?? null);
   }
 
+  listPresentItemIds() {
+    return Promise.resolve(
+      [...this.products.values()]
+        .filter((product) => product.status !== 'INACTIVE')
+        .map((product) => product.itemId),
+    );
+  }
+
+  deactivate(_: CatalogOwner, itemIds: string[]) {
+    for (const itemId of itemIds) this.saved(itemId).status = 'INACTIVE';
+    return Promise.resolve();
+  }
+
+  startRun() {
+    return Promise.resolve();
+  }
+
+  readonly runs: FinishedRun[] = [];
+
+  finishRun(_: CatalogOwner, run: FinishedRun) {
+    this.runs.push(run);
+    return Promise.resolve();
+  }
+
+  state() {
+    return Promise.resolve({
+      lastSyncedAt: null,
+      lastRun: null,
+      totalProducts: 0,
+      totalVariants: 0,
+    });
+  }
+
   saved(itemId: string) {
     return this.products.get(itemId)!;
   }
@@ -40,6 +77,17 @@ export class FakeCatalogSource implements CatalogSource {
   readonly products = new Map<string, SourceProduct>();
   readonly detailCalls: string[][] = [];
   readonly variantCalls: string[] = [];
+
+  listings: (() => string[])[] = [];
+  listingCalls = 0;
+  failingVariants = new Set<string>();
+  failDetails = false;
+  onVariants: (itemId: string) => Promise<void> = () => Promise.resolve();
+
+  private list() {
+    const scripted = this.listings[this.listingCalls++];
+    return scripted ? scripted() : [...this.products.keys()];
+  }
 
   variant(modelId: string): SyncedVariant {
     return {
@@ -70,18 +118,25 @@ export class FakeCatalogSource implements CatalogSource {
   open() {
     return Promise.resolve({
       shopId: 55n,
-      listActiveItemIds: () => Promise.resolve([...this.products.keys()]),
+      listActiveItemIds: () => Promise.resolve().then(() => this.list()),
       details: (itemIds: string[]) => {
         this.detailCalls.push(itemIds);
+        if (this.failDetails) {
+          return Promise.reject(new ShopeeRequestFailedError('error_server'));
+        }
         return Promise.resolve(
           new Map(
             itemIds.map((id) => [id, this.products.get(id)?.detail ?? null]),
           ),
         );
       },
-      variants: (itemId: string) => {
+      variants: async (itemId: string) => {
         this.variantCalls.push(itemId);
-        return Promise.resolve(this.products.get(itemId)!.variants);
+        await this.onVariants(itemId);
+        if (this.failingVariants.has(itemId)) {
+          throw new ShopeeRequestFailedError('error_server');
+        }
+        return this.products.get(itemId)!.variants;
       },
     });
   }

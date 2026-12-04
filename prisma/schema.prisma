@@ -15,6 +15,7 @@ model User {
   updatedAt              DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   shopeeCredential       ShopeeCredential?
   products               Product[]
+  catalogSyncStates      CatalogSyncState[]
   orders                 Order[]
   orderSyncLogs          OrderSyncLog[]
   adCampaigns            AdCampaign[]
@@ -94,6 +95,26 @@ model ProductCost {
   updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("product_costs")
+}
+
+model CatalogSyncState {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  user                User      @relation(fields: [userId], references: [id])
+  shopId              BigInt    @map("shop_id")
+  startedAt           DateTime  @map("started_at") @db.Timestamptz
+  finishedAt          DateTime? @map("finished_at") @db.Timestamptz
+  status              String?   @db.VarChar(50)
+  productsFound       Int       @default(0) @map("products_found")
+  productsSaved       Int       @default(0) @map("products_saved")
+  variantsSaved       Int       @default(0) @map("variants_saved")
+  productsFailed      Int       @default(0) @map("products_failed")
+  productsDeactivated Int       @default(0) @map("products_deactivated")
+  errors              Json      @default("[]")
+  lastSyncedAt        DateTime? @map("last_synced_at") @db.Timestamptz
+
+  @@unique([userId, shopId])
+  @@map("catalog_sync_states")
 }
 
 model Order {
