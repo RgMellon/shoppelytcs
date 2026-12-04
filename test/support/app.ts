@@ -37,3 +37,25 @@ export async function signUp(app: INestApplication<App>, email: string) {
     bearer: `Bearer ${(session.body as { accessToken: string }).accessToken}`,
   };
 }
+
+export async function connectShop(
+  app: INestApplication<App>,
+  bearer: string,
+  shopId = 55,
+) {
+  const issued = await request(app.getHttpServer())
+    .get('/auth/shopee')
+    .set('Authorization', bearer)
+    .expect(200);
+  const redirect = new URL(
+    new URL((issued.body as { url: string }).url).searchParams.get('redirect')!,
+  );
+  return request(app.getHttpServer())
+    .get('/auth/shopee/callback')
+    .set('Authorization', bearer)
+    .query({
+      code: 'the-code',
+      shop_id: shopId,
+      state: redirect.searchParams.get('state'),
+    });
+}

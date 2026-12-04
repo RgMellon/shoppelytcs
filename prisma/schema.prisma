@@ -13,7 +13,7 @@ model User {
   passwordHash           String                  @map("password_hash") @db.VarChar(255)
   createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  shopeeCredentials      ShopeeCredential[]
+  shopeeCredential       ShopeeCredential?
   products               Product[]
   orders                 Order[]
   orderSyncLogs          OrderSyncLog[]
@@ -25,15 +25,16 @@ model User {
 }
 
 model ShopeeCredential {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId       String   @map("user_id") @db.Uuid
-  user         User     @relation(fields: [userId], references: [id])
-  shopId       BigInt   @map("shop_id")
-  accessToken  String   @map("access_token")
-  refreshToken String   @map("refresh_token")
-  expiresAt    DateTime @map("expires_at") @db.Timestamptz
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @unique @map("user_id") @db.Uuid
+  user            User      @relation(fields: [userId], references: [id])
+  shopId          BigInt    @unique @map("shop_id")
+  accessToken     String    @map("access_token")
+  refreshToken    String    @map("refresh_token")
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz
+  refreshFailedAt DateTime? @map("refresh_failed_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("shopee_credentials")
 }

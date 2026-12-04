@@ -1,0 +1,13 @@
+# ADR-005 - Tokens da Shopee cifrados no banco
+
+- **Status:** Aceito
+
+## Contexto
+Um dump do banco com tokens em texto puro dá acesso às lojas.
+
+## Decisão
+AES-256-GCM, formato `v1:<iv>:<tag>:<cifra>` em base64, chave de 32 bytes em
+`SHOPEE_TOKEN_ENCRYPTION_KEY`.
+
+## Consequências
+Perder ou trocar a chave obriga todas as lojas a reconectar.

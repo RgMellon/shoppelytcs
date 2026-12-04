@@ -11,6 +11,15 @@ import {
   InvalidPasswordError,
 } from '../errors/auth.errors';
 import { DomainError } from '../errors/domain.error';
+import {
+  InvalidCallbackError,
+  MainAccountNotSupportedError,
+  InvalidStateError,
+  ShopIdMismatchError,
+  DifferentShopNotSupportedError,
+  ShopAlreadyConnectedError,
+  ShopeeRequestFailedError,
+} from '../errors/shopee.errors';
 
 type ErrorClass = abstract new (...args: any[]) => DomainError;
 
@@ -18,6 +27,13 @@ const STATUS_BY_ERROR = new Map<ErrorClass, HttpStatus>([
   [EmailAlreadyRegisteredError, HttpStatus.CONFLICT],
   [InvalidCredentialsError, HttpStatus.UNAUTHORIZED],
   [InvalidPasswordError, HttpStatus.BAD_REQUEST],
+  [InvalidCallbackError, HttpStatus.BAD_REQUEST],
+  [MainAccountNotSupportedError, HttpStatus.BAD_REQUEST],
+  [InvalidStateError, HttpStatus.BAD_REQUEST],
+  [ShopIdMismatchError, HttpStatus.BAD_REQUEST],
+  [DifferentShopNotSupportedError, HttpStatus.CONFLICT],
+  [ShopAlreadyConnectedError, HttpStatus.CONFLICT],
+  [ShopeeRequestFailedError, HttpStatus.BAD_GATEWAY],
 ]);
 
 @Catch(DomainError)
