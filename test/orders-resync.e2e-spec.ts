@@ -84,6 +84,24 @@ describe('Orders resync (e2e)', () => {
     expect(await counts()).toEqual([1, 2]);
   });
 
+  it('saves the other orders when the database refuses one', async () => {
+    const bad = {
+      ...sale,
+      sn: 'BAD',
+      items: [{ ...sale.items[0], name: 'a\u0000b' }],
+    };
+    orders.orders = [sale, bad, { ...sale, sn: 'LAST' }];
+    const { bearer } = await client.connected();
+
+    const log = await client.body<SyncLogDto>(client.sync(bearer));
+
+    expect(log).toMatchObject({
+      status: 'partial',
+      ordersSaved: 2,
+      errors: [{ orderSn: 'BAD', code: 'save_failed' }],
+    });
+  });
+
   it('keeps an order that Shopee no longer shows', async () => {
     const { bearer } = await client.connected();
     await client.sync(bearer).expect(200);

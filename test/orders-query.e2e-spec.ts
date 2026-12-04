@@ -95,6 +95,15 @@ describe('Orders queries (e2e)', () => {
     expect(sns(page)).toEqual(['LATE']);
   });
 
+  it.each(['to=9999-12-31', 'from=0999-01-01'])(
+    'answers the far away but valid %s',
+    async (query) => {
+      const { bearer } = await synced();
+
+      expect(await list(bearer, `?${query}`)).toMatchObject({ total: 4 });
+    },
+  );
+
   it.each(['from=2026-02-30', 'to=yesterday', 'from=2026-11-02&to=2026-11-01'])(
     'rejects %s',
     async (query) => {

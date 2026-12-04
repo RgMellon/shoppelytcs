@@ -269,4 +269,26 @@ describe('SyncOrdersUseCase', () => {
       },
     ]);
   });
+
+  it('keeps going when one order cannot be saved', async () => {
+    const { sync, orders } = setup({
+      listPage: () =>
+        Promise.resolve({ orderSns: ['A', 'B', 'C'], nextCursor: null }),
+    });
+    const save = orders.saveOrder.bind(orders);
+    orders.saveOrder = (owner, order) =>
+      order.orderSn === 'B'
+        ? Promise.reject(new Error('refused'))
+        : save(owner, order);
+
+    const log = await sync.execute('u', 7);
+
+    expect(orders.saved.map((order) => order.orderSn)).toEqual(['A', 'C']);
+    expect(log).toMatchObject({
+      status: 'partial',
+      listingComplete: true,
+      ordersSaved: 2,
+      errors: [{ orderSn: 'B', code: 'save_failed' }],
+    });
+  });
 });

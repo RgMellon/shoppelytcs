@@ -195,7 +195,12 @@ export class SyncOrdersUseCase {
       walk.errors.push({ ...failure(code), orderSn });
       return;
     }
-    await this.orders.saveOrder(walk.owner, order);
+    try {
+      await this.orders.saveOrder(walk.owner, order);
+    } catch {
+      walk.errors.push({ ...failure('save_failed'), orderSn });
+      return;
+    }
     walk.ordersSaved += 1;
   }
 
