@@ -51,7 +51,8 @@ export class ShopAlreadyConnectedError extends DomainError {
 export class ShopeeRequestFailedError extends DomainError {
   readonly code = 'shopee_request_failed';
 
-  constructor() {
+  /** `shopeeError` is Shopee's own `error` code, when it answered with one. */
+  constructor(readonly shopeeError?: string) {
     super('Shopee did not complete the request');
   }
 }

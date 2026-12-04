@@ -1,12 +1,14 @@
-import { Module, OnModuleDestroy } from '@nestjs/common';
+import { Logger, Module, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CheckSyncAccessUseCase } from './application/use-cases/check-sync-access.use-case';
 import { ConnectShopUseCase } from './application/use-cases/connect-shop.use-case';
+import { ShopeeShopGateway } from './application/shopee-shop.gateway';
 import { GetAuthorizationUrlUseCase } from './application/use-cases/get-authorization-url.use-case';
 import { GetConnectionStatusUseCase } from './application/use-cases/get-connection-status.use-case';
 import { RefreshCredentialUseCase } from './application/use-cases/refresh-credential.use-case';
+import { RefreshDueCredentialsUseCase } from './application/use-cases/refresh-due-credentials.use-case';
 import {
   CONNECTION_STATE,
   type ConnectionState,
@@ -19,6 +21,7 @@ import { SHOPEE_API, type ShopeeApi } from './domain/shopee.api';
 import { ShopeeCredentialPrismaRepository } from './infra/persistence/shopee-credential.prisma.repository';
 import { TokenCipher } from './infra/persistence/token-cipher';
 import { JwtConnectionState } from './infra/shopee/jwt.connection-state';
+import { RefreshDueScheduler } from './infra/scheduling/refresh-due.scheduler';
 import { ShopeeHttpApi } from './infra/shopee/shopee.http-api';
 import { ShopeeAuthGuard } from './interface/shopee-auth.guard';
 import { ShopeeConnectionController } from './interface/shopee-connection.controller';
@@ -26,9 +29,39 @@ import { ShopeeConnectionController } from './interface/shopee-connection.contro
 @Module({
   imports: [JwtModule.register({})],
   controllers: [ShopeeConnectionController],
-  exports: [ShopeeAuthGuard, CheckSyncAccessUseCase],
+  exports: [ShopeeAuthGuard, CheckSyncAccessUseCase, ShopeeShopGateway],
   providers: [
     ShopeeAuthGuard,
+    RefreshDueScheduler,
+    {
+      provide: RefreshDueCredentialsUseCase,
+      inject: [SHOPEE_CREDENTIAL_REPOSITORY, RefreshCredentialUseCase],
+      useFactory: (
+        credentials: ShopeeCredentialRepository,
+        refresh: RefreshCredentialUseCase,
+      ) => {
+        const logger = new Logger(RefreshDueCredentialsUseCase.name);
+        return new RefreshDueCredentialsUseCase(
+          credentials,
+          refresh,
+          (userId, error) =>
+            logger.warn(`Refresh failed for user ${userId}: ${String(error)}`),
+        );
+      },
+    },
+    {
+      provide: ShopeeShopGateway,
+      inject: [
+        SHOPEE_CREDENTIAL_REPOSITORY,
+        SHOPEE_API,
+        RefreshCredentialUseCase,
+      ],
+      useFactory: (
+        credentials: ShopeeCredentialRepository,
+        api: ShopeeApi,
+        refresh: RefreshCredentialUseCase,
+      ) => new ShopeeShopGateway(credentials, api, refresh),
+    },
     {
       provide: RefreshCredentialUseCase,
       inject: [SHOPEE_CREDENTIAL_REPOSITORY, SHOPEE_API],

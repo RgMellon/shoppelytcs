@@ -20,6 +20,13 @@ import {
 
 type Outcome = ShopeeCredential | 'missing' | 'failed';
 
+export interface RefreshOptions {
+  /** The credential the caller decided on; defaults to the one read now. */
+  seen?: ShopeeCredential;
+  /** Checked again once the lock is held. */
+  onlyIf?: (current: ShopeeCredential) => boolean;
+}
+
 export class RefreshCredentialUseCase {
   private readonly inFlight = new Set<Promise<unknown>>();
   private stopping = false;
@@ -30,16 +37,13 @@ export class RefreshCredentialUseCase {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  /**
-   * Rotates the pair. `seen` is the credential the caller decided on: if someone
-   * else has refreshed it since, their result is used and nothing is sent.
-   */
+  /** Rotates the pair, or uses the one a concurrent refresh has just saved. */
   async execute(
     userId: string,
-    seen?: ShopeeCredential,
+    options: RefreshOptions = {},
   ): Promise<ConnectionStatus> {
     if (this.stopping) throw new ShopeeRefreshFailedError();
-    const running = this.run(userId, seen);
+    const running = this.run(userId, options);
     this.inFlight.add(running);
     try {
       return await running;
@@ -58,13 +62,13 @@ export class RefreshCredentialUseCase {
     await Promise.allSettled([...this.inFlight]);
   }
 
-  private async run(userId: string, seen?: ShopeeCredential) {
+  private async run(userId: string, { seen, onlyIf }: RefreshOptions) {
     const before = seen ?? (await this.credentials.findByUserId(userId));
     if (!before) throw new ShopeeCredentialNotFoundError();
 
     const outcome = await this.credentials.withLock<Outcome>(
       userId,
-      (current) => this.rotate(before, current),
+      (current) => this.rotate(before, current, onlyIf),
     );
     if (outcome === 'missing') throw new ShopeeCredentialNotFoundError();
     if (outcome === 'failed') throw new ShopeeRefreshFailedError();
@@ -74,8 +78,10 @@ export class RefreshCredentialUseCase {
   private async rotate(
     before: ShopeeCredential,
     current: ShopeeCredential | null,
+    onlyIf: RefreshOptions['onlyIf'],
   ): Promise<Locked<Outcome>> {
     if (!current) return { result: 'missing' };
+    if (onlyIf && !onlyIf(current)) return { result: current };
     if (current.refreshToken !== before.refreshToken) {
       return { result: current };
     }

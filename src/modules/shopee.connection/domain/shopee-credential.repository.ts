@@ -10,7 +10,14 @@ export interface Locked<T> {
   result: T;
 }
 
+export type RefreshSchedule = Pick<
+  ShopeeCredential,
+  'userId' | 'expiresAt' | 'refreshFailedAt'
+>;
+
 export interface ShopeeCredentialRepository {
+  /** Reads no token, so one unreadable row cannot stop the others. */
+  listExpiringBefore(limit: Date): Promise<RefreshSchedule[]>;
   /**
    * Runs `work` with the user's credential locked against every other writer,
    * across instances, and reads it only after the lock is held.

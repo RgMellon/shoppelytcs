@@ -2,7 +2,9 @@ import {
   ShopeeRejectedError,
   ShopeeUnavailableError,
   type AuthorizedTokens,
+  type ShopAccess,
   type ShopeeApi,
+  type ShopRequest,
   type TokenPair,
 } from '../../domain/shopee.api';
 import { shopeeSignature } from './shopee.signature';
@@ -49,6 +51,20 @@ export class ShopeeHttpApi implements ShopeeApi {
     return this.tokenPair(body);
   }
 
+  request(shop: ShopAccess, { method, path, query, body }: ShopRequest) {
+    const url = this.signedUrl(path, query, shop);
+    return this.send(
+      url,
+      method === 'POST'
+        ? {
+            method,
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body ?? {}),
+          }
+        : { method },
+    );
+  }
+
   private tokenPair(body: Body) {
     const { access_token, refresh_token, expire_in } = body;
     if (
@@ -78,15 +94,30 @@ export class ShopeeHttpApi implements ShopeeApi {
     };
   }
 
-  private signedUrl(path: string, query: Record<string, string> = {}): URL {
+  private signedUrl(
+    path: string,
+    query: Record<string, string> = {},
+    shop?: ShopAccess,
+  ): URL {
     const { baseUrl, partnerId, partnerKey } = this.config;
     const timestamp = Math.floor(this.now().getTime() / 1000);
     const url = new URL(path, baseUrl);
+    const access = shop && {
+      access_token: shop.accessToken,
+      shop_id: shop.shopId.toString(),
+    };
     url.search = new URLSearchParams({
+      ...query,
       partner_id: partnerId,
       timestamp: String(timestamp),
-      sign: shopeeSignature(partnerKey, partnerId, path, timestamp),
-      ...query,
+      sign: shopeeSignature(
+        partnerKey,
+        partnerId,
+        path,
+        timestamp,
+        access ? `${access.access_token}${access.shop_id}` : '',
+      ),
+      ...access,
     }).toString();
     return url;
   }

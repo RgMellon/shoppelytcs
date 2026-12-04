@@ -6,13 +6,21 @@ import type {
 } from '../../src/modules/shopee.connection/domain/shopee-credential.repository';
 import type {
   AuthorizedTokens,
+  ShopAccess,
   ShopeeApi,
+  ShopRequest,
   TokenPair,
 } from '../../src/modules/shopee.connection/domain/shopee.api';
 
 export class InMemoryCredentials implements ShopeeCredentialRepository {
   readonly rows = new Map<string, ShopeeCredential>();
   private queue: Promise<unknown> = Promise.resolve();
+
+  listExpiringBefore(limit: Date) {
+    return Promise.resolve(
+      [...this.rows.values()].filter((row) => row.expiresAt < limit),
+    );
+  }
 
   withLock<T>(
     userId: string,
@@ -64,6 +72,15 @@ export class FakeShopeeApi implements ShopeeApi {
   refresh(refreshToken: string, shopId: bigint) {
     this.refreshes.push({ refreshToken, shopId });
     return this.refreshAnswer();
+  }
+
+  readonly shopCalls: { accessToken: string; path: string }[] = [];
+  shopAnswer: () => Promise<Record<string, unknown>> = () =>
+    Promise.resolve({ ok: true });
+
+  request(shop: ShopAccess, request: ShopRequest) {
+    this.shopCalls.push({ accessToken: shop.accessToken, path: request.path });
+    return this.shopAnswer();
   }
 
   authorizationUrl(redirect: string) {

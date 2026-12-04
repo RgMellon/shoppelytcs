@@ -25,7 +25,26 @@ export class ShopeeUnavailableError extends Error {
   }
 }
 
+export interface ShopRequest {
+  method: 'GET' | 'POST';
+  path: string;
+  query?: Record<string, string>;
+  body?: Record<string, unknown>;
+}
+
+export interface ShopAccess {
+  accessToken: string;
+  shopId: bigint;
+}
+
+/** What Shopee answers to a shop call whose access token is no longer good. */
+export const INVALID_ACCESS_TOKEN = 'invalid_acceess_token';
+
 export interface ShopeeApi {
+  request(
+    shop: ShopAccess,
+    request: ShopRequest,
+  ): Promise<Record<string, unknown>>;
   authorizationUrl(redirect: string): string;
   exchangeCode(code: string, shopId: bigint): Promise<AuthorizedTokens>;
   refresh(refreshToken: string, shopId: bigint): Promise<TokenPair>;

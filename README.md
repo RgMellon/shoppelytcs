@@ -56,6 +56,17 @@ A API não sobe sem as variáveis do `.env.example`. Toda rota exige `Authorizat
 
 A API responde em `http://localhost:3000`. Para usar outra porta, defina `PORT` no terminal: `PORT=3001 yarn start:dev`.
 
+### Conectar a loja Shopee
+
+Enquanto não há frontend, a conexão é concluída à mão:
+
+1. `POST /auth/register` e `POST /auth/login` para obter o `accessToken`.
+2. `GET /auth/shopee` devolve a `url` de autorização, válida por 5 minutos.
+3. Autorize a loja no navegador. A Shopee volta para `SHOPEE_REDIRECT_URL` com `code`, `shop_id` e `state`.
+4. Em até 10 minutos, chame `GET /auth/shopee/callback?code=...&shop_id=...&state=...` com o `accessToken`.
+
+Depois disso, `GET /auth/shopee/status` mostra a conexão e o token é renovado sozinho. `POST /auth/shopee/refresh` força a renovação.
+
 ### Banco de dados
 
 O PostgreSQL local usa a porta `5435` no host. Usuário, senha e banco são `shopeelytics`.
@@ -76,7 +87,7 @@ O PostgreSQL local usa a porta `5435` no host. Usuário, senha e banco são `sho
 | `yarn start:prod` | Roda a versão compilada |
 | `yarn lint` | Roda o ESLint e corrige o que for possível |
 | `yarn test` | Testes unitários |
-| `yarn test:e2e` | Testes end-to-end (exigem o banco no ar) |
+| `yarn test:e2e` | Testes end-to-end (exigem o banco no ar; usam o banco `shopeelytics_test` e uma Shopee falsa na porta 4599) |
 | `yarn test:cov` | Cobertura de testes |
 
 ## Deployment
