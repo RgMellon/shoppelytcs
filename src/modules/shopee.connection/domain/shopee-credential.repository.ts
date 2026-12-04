@@ -15,7 +15,10 @@ export type RefreshSchedule = Pick<
   'userId' | 'expiresAt' | 'refreshFailedAt'
 >;
 
+export type ConnectedShop = Pick<ShopeeCredential, 'userId' | 'shopId'>;
+
 export interface ShopeeCredentialRepository {
+  listShops(): Promise<ConnectedShop[]>;
   /** Reads no token, so one unreadable row cannot stop the others. */
   listExpiringBefore(limit: Date): Promise<RefreshSchedule[]>;
   /**

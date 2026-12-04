@@ -1,4 +1,4 @@
-import { coverageOf, isComplete, ordersToRetry } from './coverage';
+import { coverageOf, isComplete, jobWindow, ordersToRetry } from './coverage';
 import type { SyncLog, SyncTrigger } from './sync-log';
 
 const at = (day: string) => new Date(`2026-${day}T12:00:00Z`);
@@ -102,6 +102,36 @@ describe('isComplete', () => {
     [null, false],
   ])('for %p answers %p', (coverage, expected) => {
     expect(isComplete(coverage, from, now)).toBe(expected);
+  });
+});
+
+describe('jobWindow', () => {
+  const now = at('12-08');
+  const midnight = (day: string) => new Date(`2026-${day}T03:00:00Z`);
+  const endOfYesterday = new Date('2026-12-08T02:59:59Z');
+  const coveredUntil = (to: string) => [log('manual', '01-01', to)];
+
+  it('is D-7 to D-1 in Sao Paulo', () => {
+    expect(jobWindow([], now)).toEqual({
+      from: midnight('12-01'),
+      to: endOfYesterday,
+    });
+  });
+
+  it('stays D-7 after a single missed day', () => {
+    expect(jobWindow(coveredUntil('12-06'), now).from).toEqual(
+      midnight('12-01'),
+    );
+  });
+
+  it('starts where the coverage ended when that is older', () => {
+    expect(jobWindow(coveredUntil('11-15'), now).from).toEqual(at('11-15'));
+  });
+
+  it('never goes back more than 90 days', () => {
+    expect(jobWindow(coveredUntil('02-01'), now).from).toEqual(
+      midnight('09-09'),
+    );
   });
 });
 

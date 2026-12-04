@@ -2,6 +2,7 @@ import { DomainError } from '../../../../common/errors/domain.error';
 import { ShopeeRequestFailedError } from '../../../../common/errors/shopee.errors';
 import { SyncGuard } from '../../../../common/sync/sync-guard';
 import { assembleOrder, type OrderOwner } from '../../domain/order';
+import { jobWindow, ordersToRetry } from '../../domain/coverage';
 import type { OrderRepository } from '../../domain/order.repository';
 import type {
   OrderSession,
@@ -11,6 +12,7 @@ import type {
 import {
   syncStatus,
   type SyncError,
+  type SyncLog,
   type SyncTrigger,
 } from '../../domain/sync-log';
 import {
@@ -25,7 +27,7 @@ const CONSECUTIVE_FAILURE_LIMIT = 5;
 interface Plan {
   trigger: SyncTrigger;
   field: TimeField;
-  window: TimeWindow;
+  window: (finished: SyncLog[]) => TimeWindow;
 }
 
 interface Walk {
@@ -51,35 +53,51 @@ export class SyncOrdersUseCase {
   ) {}
 
   execute(userId: string, days: number) {
-    return this.guard.run(userId, () =>
-      this.sync(userId, {
+    return this.guard.run(userId, async () =>
+      this.sync(userId, await this.source.open(userId), {
         trigger: 'manual',
         field: 'create_time',
-        window: lastDays(days, this.now()),
+        window: () => lastDays(days, this.now()),
       }),
     );
   }
 
-  private async sync(userId: string, plan: Plan) {
-    const session = await this.source.open(userId);
+  scheduled(account: OrderOwner) {
+    const plan: Plan = {
+      trigger: 'scheduled',
+      field: 'update_time',
+      window: (finished) => jobWindow(finished, this.now()),
+    };
+    return this.guard.run(account.userId, async () => {
+      let session: OrderSession;
+      try {
+        session = await this.source.open(account.userId);
+      } catch (error) {
+        await this.recordRefusal(account, plan, error);
+        throw error;
+      }
+      return this.sync(account.userId, session, plan);
+    });
+  }
+
+  private async sync(userId: string, session: OrderSession, plan: Plan) {
+    const owner = { userId, shopId: session.shopId };
+    const finished = await this.orders.finishedLogs(owner);
+    const window = plan.window(finished);
+    const pending = ordersToRetry(finished);
     const walk: Walk = {
       session,
-      owner: { userId, shopId: session.shopId },
-      ordersFound: 0,
+      owner,
+      ordersFound: pending.length,
       ordersSaved: 0,
       errors: [],
       failuresInARow: 0,
       windowFailed: false,
       cut: false,
     };
-    const log = await this.orders.startLog(walk.owner, {
-      trigger: plan.trigger,
-      syncedFrom: plan.window.from,
-      syncedTo: plan.window.to,
-      startedAt: this.now(),
-    });
+    const log = await this.start(owner, plan.trigger, window);
     try {
-      const orderSns = await this.list(walk, plan);
+      const orderSns = await this.list(walk, window, plan.field, pending);
       await this.saveOrders(walk, orderSns);
     } catch (error) {
       walk.errors.push(failure(errorCode(error)));
@@ -87,6 +105,28 @@ export class SyncOrdersUseCase {
       throw error;
     }
     return this.finish(log.id, walk, !walk.cut && !walk.windowFailed);
+  }
+
+  private async recordRefusal(owner: OrderOwner, plan: Plan, error: unknown) {
+    const finished = await this.orders.finishedLogs(owner);
+    const log = await this.start(owner, plan.trigger, plan.window(finished));
+    await this.orders.finishLog(log.id, {
+      status: 'failed',
+      listingComplete: false,
+      ordersFound: 0,
+      ordersSaved: 0,
+      errors: [failure(errorCode(error))],
+      finishedAt: this.now(),
+    });
+  }
+
+  private start(owner: OrderOwner, trigger: SyncTrigger, window: TimeWindow) {
+    return this.orders.startLog(owner, {
+      trigger,
+      syncedFrom: window.from,
+      syncedTo: window.to,
+      startedAt: this.now(),
+    });
   }
 
   private finish(logId: string, walk: Walk, listingComplete: boolean) {
@@ -100,8 +140,13 @@ export class SyncOrdersUseCase {
     });
   }
 
-  private async list(walk: Walk, { window, field }: Plan) {
-    const orderSns = new Set<string>();
+  private async list(
+    walk: Walk,
+    window: TimeWindow,
+    field: TimeField,
+    pending: string[],
+  ) {
+    const orderSns = new Set<string>(pending);
     for (const part of splitWindows(window)) {
       let cursor: string | null = '';
       while (cursor !== null && !walk.cut) {

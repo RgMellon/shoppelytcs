@@ -1,4 +1,4 @@
-import { endOfYesterday } from './sao-paulo-calendar';
+import { endOfYesterday, startOfDaysAgo } from './sao-paulo-calendar';
 import type { SyncLog } from './sync-log';
 import type { TimeWindow } from './sync-window';
 
@@ -6,6 +6,19 @@ export function coverageOf(logs: SyncLog[]): TimeWindow | null {
   return logs
     .filter((log) => log.listingComplete)
     .reduce<TimeWindow | null>(extend, null);
+}
+
+const JOB_DAYS = 7;
+const MAX_CATCH_UP_DAYS = 90;
+
+export function jobWindow(logs: SyncLog[], now: Date): TimeWindow {
+  const usual = startOfDaysAgo(JOB_DAYS, now);
+  const covered = coverageOf(logs);
+  const from =
+    covered && covered.to < usual
+      ? later(covered.to, startOfDaysAgo(MAX_CATCH_UP_DAYS, now))
+      : usual;
+  return { from, to: endOfYesterday(now) };
 }
 
 export function isComplete(coverage: TimeWindow | null, from: Date, now: Date) {

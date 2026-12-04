@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { type Pacer, sleep } from '../../common/shopee/pacer';
 import { PacerModule, SHOPEE_PACER } from '../../common/shopee/pacer.module';
@@ -10,6 +10,7 @@ import { GetOrderUseCase } from './application/use-cases/get-order.use-case';
 import { ListOrdersUseCase } from './application/use-cases/list-orders.use-case';
 import { ListSyncLogsUseCase } from './application/use-cases/list-sync-logs.use-case';
 import { SummarizeSalesUseCase } from './application/use-cases/summarize-sales.use-case';
+import { SyncDueOrdersUseCase } from './application/use-cases/sync-due-orders.use-case';
 import { SyncOrdersUseCase } from './application/use-cases/sync-orders.use-case';
 import {
   ORDER_REPOSITORY,
@@ -17,6 +18,7 @@ import {
 } from './domain/order.repository';
 import { ORDER_SOURCE, type OrderSource } from './domain/order.source';
 import { OrderPrismaRepository } from './infra/persistence/order.prisma.repository';
+import { DailySyncScheduler } from './infra/scheduling/daily-sync.scheduler';
 import { ShopeeOrderApi } from './infra/shopee/shopee.order-api';
 import { OrdersController } from './interface/orders.controller';
 
@@ -24,6 +26,19 @@ import { OrdersController } from './interface/orders.controller';
   imports: [ShopeeConnectionModule, PacerModule],
   controllers: [OrdersController],
   providers: [
+    DailySyncScheduler,
+    {
+      provide: SyncDueOrdersUseCase,
+      inject: [ConnectedShopQuery, SyncOrdersUseCase],
+      useFactory: (shops: ConnectedShopQuery, sync: SyncOrdersUseCase) => {
+        const logger = new Logger(SyncDueOrdersUseCase.name);
+        return new SyncDueOrdersUseCase(shops, sync, (userId, error) =>
+          logger.warn(
+            `Order sync skipped for user ${userId}: ${String(error)}`,
+          ),
+        );
+      },
+    },
     {
       provide: ORDER_REPOSITORY,
       inject: [PrismaService],

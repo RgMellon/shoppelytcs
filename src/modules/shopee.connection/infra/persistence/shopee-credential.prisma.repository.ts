@@ -30,6 +30,13 @@ export class ShopeeCredentialPrismaRepository implements ShopeeCredentialReposit
     return row && this.toEntity(row);
   }
 
+  listShops() {
+    return this.prisma.shopeeCredential.findMany({
+      select: { userId: true, shopId: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   listExpiringBefore(limit: Date) {
     return this.prisma.shopeeCredential.findMany({
       where: { expiresAt: { lt: limit } },

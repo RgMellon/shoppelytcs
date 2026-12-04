@@ -1,4 +1,5 @@
 import {
+  ShopeeReconnectRequiredError,
   ShopeeRequestFailedError,
   ShopeeShopChangedError,
 } from '../../../../common/errors/shopee.errors';
@@ -200,5 +201,72 @@ describe('SyncOrdersUseCase', () => {
     await expect(sync.execute('u', 7)).rejects.toThrow(SyncAlreadyRunningError);
     await expect(sync.execute('other', 7)).resolves.toBeDefined();
     await first;
+  });
+
+  it('asks again for the orders that failed, even if no longer listed', async () => {
+    let good = false;
+    const asked: string[][] = [];
+    const { sync } = setup({
+      listPage: () =>
+        Promise.resolve({ orderSns: good ? [] : ['A'], nextCursor: null }),
+      details: (sns) => {
+        asked.push(sns);
+        return Promise.resolve(
+          new Map(good ? sns.map((sn) => [sn, draft(sn)]) : []),
+        );
+      },
+    });
+    await sync.execute('u', 7);
+    good = true;
+
+    const second = await sync.execute('u', 7);
+    await sync.execute('u', 7);
+
+    expect(second).toMatchObject({
+      ordersFound: 1,
+      ordersSaved: 1,
+      errors: [],
+    });
+    expect(asked).toEqual([['A'], ['A']]);
+  });
+
+  it('asks the job for changes from D-7 to D-1', async () => {
+    const asked: unknown[] = [];
+    const { sync } = setup({
+      listPage: (window, field) => {
+        asked.push([window.from.toISOString(), window.to.toISOString(), field]);
+        return Promise.resolve({ orderSns: [], nextCursor: null });
+      },
+    });
+
+    const log = await sync.scheduled({ userId: 'u', shopId: 55n });
+
+    expect(log.trigger).toBe('scheduled');
+    expect(asked).toEqual([
+      ['2026-11-27T03:00:00.000Z', '2026-12-04T02:59:59.000Z', 'update_time'],
+    ]);
+  });
+
+  it('logs the job of a shop that cannot be used', async () => {
+    const orders = new MemoryOrders();
+    const source: OrderSource = {
+      open: () => Promise.reject(new ShopeeReconnectRequiredError()),
+    };
+    const sync = new SyncOrdersUseCase(orders, source, () => now);
+
+    await expect(sync.scheduled({ userId: 'u', shopId: 55n })).rejects.toThrow(
+      ShopeeReconnectRequiredError,
+    );
+    await expect(sync.execute('u', 7)).rejects.toThrow(
+      ShopeeReconnectRequiredError,
+    );
+
+    expect(orders.logs).toMatchObject([
+      {
+        trigger: 'scheduled',
+        status: 'failed',
+        errors: [{ code: 'shopee_reconnect_required' }],
+      },
+    ]);
   });
 });
