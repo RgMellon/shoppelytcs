@@ -1,3 +1,5 @@
+import type { ProductCost } from './product-cost';
+
 export const ACTIVE_STATUS = 'NORMAL';
 export const INACTIVE_STATUS = 'INACTIVE';
 export const DEFAULT_MODEL_ID = '0';
@@ -26,6 +28,7 @@ export interface SyncedProduct {
 
 export interface Variant extends SyncedVariant {
   isActive: boolean;
+  cost: ProductCost | null;
 }
 
 export interface Product extends Omit<SyncedProduct, 'variants'> {

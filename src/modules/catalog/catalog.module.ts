@@ -8,6 +8,10 @@ import { CatalogAccess } from './application/catalog-access';
 import { GetProductUseCase } from './application/use-cases/get-product.use-case';
 import { GetSyncStatusUseCase } from './application/use-cases/get-sync-status.use-case';
 import { ListProductsUseCase } from './application/use-cases/list-products.use-case';
+import { GetCostUseCase } from './application/use-cases/get-cost.use-case';
+import { ListMissingCostsUseCase } from './application/use-cases/list-missing-costs.use-case';
+import { ListProductCostsUseCase } from './application/use-cases/list-product-costs.use-case';
+import { SaveCostUseCase } from './application/use-cases/save-cost.use-case';
 import { SyncCatalogUseCase } from './application/use-cases/sync-catalog.use-case';
 import {
   CATALOG_REPOSITORY,
@@ -58,6 +62,30 @@ const CALL_INTERVAL_MS = 120;
       inject: [CATALOG_REPOSITORY, CatalogAccess],
       useFactory: (catalog: CatalogRepository, access: CatalogAccess) =>
         new ListProductsUseCase(catalog, access),
+    },
+    {
+      provide: SaveCostUseCase,
+      inject: [CATALOG_REPOSITORY, CatalogAccess],
+      useFactory: (catalog: CatalogRepository, access: CatalogAccess) =>
+        new SaveCostUseCase(catalog, access),
+    },
+    {
+      provide: GetCostUseCase,
+      inject: [CATALOG_REPOSITORY, CatalogAccess],
+      useFactory: (catalog: CatalogRepository, access: CatalogAccess) =>
+        new GetCostUseCase(catalog, access),
+    },
+    {
+      provide: ListProductCostsUseCase,
+      inject: [CATALOG_REPOSITORY, CatalogAccess],
+      useFactory: (catalog: CatalogRepository, access: CatalogAccess) =>
+        new ListProductCostsUseCase(catalog, access),
+    },
+    {
+      provide: ListMissingCostsUseCase,
+      inject: [CATALOG_REPOSITORY, CatalogAccess],
+      useFactory: (catalog: CatalogRepository, access: CatalogAccess) =>
+        new ListMissingCostsUseCase(catalog, access),
     },
     {
       provide: GetProductUseCase,

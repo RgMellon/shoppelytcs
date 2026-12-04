@@ -1,3 +1,4 @@
+import type { ProductCost } from '../../src/modules/catalog/domain/product-cost';
 import { ShopeeRequestFailedError } from '../../src/common/errors/shopee.errors';
 import type {
   CatalogRepository,
@@ -17,6 +18,28 @@ import type {
 export class FakeCatalogRepository implements CatalogRepository {
   readonly products = new Map<string, Product>();
 
+  readonly costs = new Map<string, ProductCost>();
+
+  listActiveProducts() {
+    return Promise.resolve(
+      [...this.products.values()].filter((p) => p.status === 'NORMAL'),
+    );
+  }
+
+  saveCost(
+    _: CatalogOwner,
+    itemId: string,
+    modelId: string,
+    cost: ProductCost,
+  ) {
+    this.costs.set(`${itemId}/${modelId}`, cost);
+    const variant = this.saved(itemId).variants.find(
+      (v) => v.modelId === modelId,
+    )!;
+    variant.cost = cost;
+    return Promise.resolve();
+  }
+
   findProducts() {
     const products = [...this.products.values()];
     return Promise.resolve({ products, total: products.length });
@@ -26,7 +49,11 @@ export class FakeCatalogRepository implements CatalogRepository {
     this.products.set(product.itemId, {
       ...product,
       syncedAt,
-      variants: product.variants.map((v) => ({ ...v, isActive: true })),
+      variants: product.variants.map((v) => ({
+        ...v,
+        isActive: true,
+        cost: this.costs.get(`${product.itemId}/${v.modelId}`) ?? null,
+      })),
     });
     return Promise.resolve();
   }

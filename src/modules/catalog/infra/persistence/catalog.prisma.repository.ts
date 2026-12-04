@@ -1,5 +1,6 @@
 import type {
   CatalogSyncState as StateRow,
+  ProductCost as CostRow,
   Prisma,
   Product as ProductRow,
   ProductVariant as VariantRow,
@@ -18,10 +19,11 @@ import {
   type SyncedProduct,
   type Variant,
 } from '../../domain/product';
+import type { ProductCost } from '../../domain/product-cost';
 import type { SyncError, SyncRun, SyncStatus } from '../../domain/sync-run';
 
 const WITH_VARIANTS = {
-  variants: { orderBy: { modelId: 'asc' } },
+  variants: { orderBy: { modelId: 'asc' }, include: { cost: true } },
 } satisfies Prisma.ProductInclude;
 
 export class CatalogPrismaRepository implements CatalogRepository {
@@ -71,6 +73,37 @@ export class CatalogPrismaRepository implements CatalogRepository {
       include: WITH_VARIANTS,
     });
     return row && toProduct(row);
+  }
+
+  async listActiveProducts({ userId, shopId }: CatalogOwner) {
+    const rows = await this.prisma.product.findMany({
+      where: { userId, shopId, status: ACTIVE_STATUS },
+      include: WITH_VARIANTS,
+      orderBy: [{ name: 'asc' }, { itemId: 'asc' }],
+    });
+    return rows.map(toProduct);
+  }
+
+  async saveCost(
+    { userId, shopId }: CatalogOwner,
+    itemId: string,
+    modelId: string,
+    cost: ProductCost,
+  ) {
+    const { id: variantId } = await this.prisma.productVariant.findFirstOrThrow(
+      {
+        where: {
+          modelId: BigInt(modelId),
+          product: { userId, shopId, itemId: BigInt(itemId) },
+        },
+        select: { id: true },
+      },
+    );
+    await this.prisma.productCost.upsert({
+      where: { variantId },
+      create: { variantId, ...cost },
+      update: cost,
+    });
   }
 
   async findProducts(
@@ -177,7 +210,9 @@ function toRun(row: StateRow): SyncRun {
   };
 }
 
-function toProduct(row: ProductRow & { variants: VariantRow[] }): Product {
+type VariantWithCost = VariantRow & { cost: CostRow | null };
+
+function toProduct(row: ProductRow & { variants: VariantWithCost[] }): Product {
   return {
     itemId: row.itemId.toString(),
     name: row.name,
@@ -188,7 +223,7 @@ function toProduct(row: ProductRow & { variants: VariantRow[] }): Product {
   };
 }
 
-function toVariant(row: VariantRow): Variant {
+function toVariant(row: VariantWithCost): Variant {
   return {
     modelId: row.modelId.toString(),
     name: row.name,
@@ -197,5 +232,17 @@ function toVariant(row: VariantRow): Variant {
     stockAvailable: row.stockAvailable,
     stockReserved: row.stockReserved,
     isActive: row.isActive,
+    cost: row.cost && toCost(row.cost),
+  };
+}
+
+function toCost(row: CostRow): ProductCost {
+  return {
+    filamentCost: row.filamentCost?.toNumber() ?? null,
+    energyCost: row.energyCost?.toNumber() ?? null,
+    packagingCost: row.packagingCost?.toNumber() ?? null,
+    failureReserve: row.failureReserve?.toNumber() ?? null,
+    shopeeFeePct: row.shopeeFeePct?.toNumber() ?? null,
+    notes: row.notes,
   };
 }

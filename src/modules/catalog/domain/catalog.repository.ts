@@ -1,4 +1,5 @@
 import type { CatalogOwner, Product, SyncedProduct } from './product';
+import type { ProductCost } from './product-cost';
 import type { CatalogState, SyncSummary } from './sync-run';
 
 export const CATALOG_REPOSITORY = Symbol('CATALOG_REPOSITORY');
@@ -18,6 +19,13 @@ export interface ProductQuery {
 }
 
 export interface CatalogRepository {
+  listActiveProducts(owner: CatalogOwner): Promise<Product[]>;
+  saveCost(
+    owner: CatalogOwner,
+    itemId: string,
+    modelId: string,
+    cost: ProductCost,
+  ): Promise<void>;
   findProducts(
     owner: CatalogOwner,
     query: ProductQuery,

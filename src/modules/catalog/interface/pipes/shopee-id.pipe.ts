@@ -9,9 +9,16 @@ export class ItemIdPipe implements PipeTransform<string, string> {
   }
 }
 
+@Injectable()
+export class ModelIdPipe implements PipeTransform<string, string> {
+  transform(value: string): string {
+    return parseId(value, /^(0|[1-9]\d{0,18})$/, 'modelId');
+  }
+}
+
 function parseId(value: string, pattern: RegExp, name: string) {
   if (!pattern.test(value) || BigInt(value) > MAX_ID) {
-    throw new BadRequestException(`${name} must be a positive integer`);
+    throw new BadRequestException(`${name} is not a valid Shopee id`);
   }
   return value;
 }

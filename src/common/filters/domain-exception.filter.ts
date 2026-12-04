@@ -10,7 +10,12 @@ import {
   InvalidCredentialsError,
   InvalidPasswordError,
 } from '../errors/auth.errors';
-import { ProductNotFoundError } from '../errors/catalog.errors';
+import {
+  EmptyCostError,
+  ProductCostNotFoundError,
+  ProductNotFoundError,
+  VariantNotFoundError,
+} from '../errors/catalog.errors';
 import { DomainError } from '../errors/domain.error';
 import { SyncAlreadyRunningError } from '../errors/sync.errors';
 import {
@@ -47,6 +52,9 @@ const STATUS_BY_ERROR = new Map<ErrorClass, HttpStatus>([
   [ShopeeReconnectRequiredError, HttpStatus.FORBIDDEN],
   [ShopeeShopChangedError, HttpStatus.CONFLICT],
   [ProductNotFoundError, HttpStatus.NOT_FOUND],
+  [VariantNotFoundError, HttpStatus.NOT_FOUND],
+  [ProductCostNotFoundError, HttpStatus.NOT_FOUND],
+  [EmptyCostError, HttpStatus.BAD_REQUEST],
   [SyncAlreadyRunningError, HttpStatus.CONFLICT],
 ]);
 
