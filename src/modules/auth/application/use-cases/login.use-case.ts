@@ -4,7 +4,7 @@ import type {
   PasswordHasher,
   TokenIssuer,
 } from '../../domain/security';
-import { normalizeEmail } from '../../domain/user.entity';
+import { fitsPasswordHash, normalizeEmail } from '../../domain/user.entity';
 import type { UserRepository } from '../../domain/user.repository';
 
 export class LoginUseCase {
@@ -27,7 +27,9 @@ export class LoginUseCase {
       input.password,
       user?.passwordHash ?? (await this.decoyHash),
     );
-    if (!user || !matches) throw new InvalidCredentialsError();
+    if (!user || !matches || !fitsPasswordHash(input.password)) {
+      throw new InvalidCredentialsError();
+    }
     return this.tokens.issue(user.id);
   }
 }

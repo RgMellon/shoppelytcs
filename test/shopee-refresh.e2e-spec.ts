@@ -93,6 +93,54 @@ describe('Shopee refresh (e2e)', () => {
     expect((await row()).refreshToken).not.toBe(before.refreshToken);
   });
 
+  it('never answers 500 to refreshes queued behind a silent Shopee', async () => {
+    await connected();
+    const before = await row();
+    shopee.answer = () =>
+      refreshCalls().length <= 3
+        ? { ...tokens(2), delayMs: 11_000 }
+        : { ...tokens(3), delayMs: 1_000 };
+
+    const responses = await Promise.all(
+      [0, 100, 200, 300].map(async (ms) => {
+        await new Promise((r) => setTimeout(r, ms));
+        return refresh();
+      }),
+    );
+
+    expect(responses.map((r) => r.status)).toEqual([502, 502, 502, 502]);
+    // The last two waited too long to be sure a new pair could still be saved.
+    expect(refreshCalls()).toHaveLength(2);
+    expect(plain((await row()).refreshToken)).toBe(plain(before.refreshToken));
+  }, 40_000);
+
+  it('lets a shop be reconnected when its stored tokens cannot be read', async () => {
+    await connected();
+    const foreign = new TokenCipher(Buffer.alloc(32, 9));
+    await app.get(PrismaService).shopeeCredential.updateMany({
+      data: {
+        accessToken: foreign.encrypt('a'),
+        refreshToken: foreign.encrypt('r'),
+      },
+    });
+    const status = () =>
+      request(app.getHttpServer())
+        .get('/auth/shopee/status')
+        .set('Authorization', ana.bearer)
+        .expect(200);
+
+    expect((await status()).body).toMatchObject({
+      connected: true,
+      needsReconnect: true,
+    });
+    expect((await refresh()).status).toBe(502);
+    expect(refreshCalls()).toHaveLength(0);
+
+    expect((await connectShop(app, ana.bearer)).status).toBe(200);
+    expect((await status()).body).toMatchObject({ needsReconnect: false });
+    expect(plain((await row()).refreshToken)).toBe('refresh-1');
+  });
+
   it('saves the pair in flight before the app closes', async () => {
     await connected();
     const before = await row();

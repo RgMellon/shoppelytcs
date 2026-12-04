@@ -20,6 +20,12 @@ import {
 
 type Outcome = ShopeeCredential | 'missing' | 'failed';
 
+/**
+ * The wait for the lock spends the same transaction that has to save the answer.
+ * Past this, a 10s Shopee call could finish too late and the new pair be lost.
+ */
+const LOCK_WAIT_LIMIT_MS = 15_000;
+
 export interface RefreshOptions {
   /** The credential the caller decided on; defaults to the one read now. */
   seen?: ShopeeCredential;
@@ -66,9 +72,10 @@ export class RefreshCredentialUseCase {
     const before = seen ?? (await this.credentials.findByUserId(userId));
     if (!before) throw new ShopeeCredentialNotFoundError();
 
+    const queuedAt = this.now().getTime();
     const outcome = await this.credentials.withLock<Outcome>(
       userId,
-      (current) => this.rotate(before, current, onlyIf),
+      (current) => this.rotate(before, current, onlyIf, queuedAt),
     );
     if (outcome === 'missing') throw new ShopeeCredentialNotFoundError();
     if (outcome === 'failed') throw new ShopeeRefreshFailedError();
@@ -79,6 +86,7 @@ export class RefreshCredentialUseCase {
     before: ShopeeCredential,
     current: ShopeeCredential | null,
     onlyIf: RefreshOptions['onlyIf'],
+    queuedAt: number,
   ): Promise<Locked<Outcome>> {
     if (!current) return { result: 'missing' };
     if (onlyIf && !onlyIf(current)) return { result: current };
@@ -86,6 +94,10 @@ export class RefreshCredentialUseCase {
       return { result: current };
     }
     if (failedSince(before, current)) return { result: 'failed' };
+    if (current.tokensUnreadable) return { result: 'failed' };
+    if (this.now().getTime() - queuedAt > LOCK_WAIT_LIMIT_MS) {
+      return { result: 'failed' };
+    }
     // Waiting for the lock may have outlived the decision to stop.
     if (this.stopping) return { result: 'failed' };
 

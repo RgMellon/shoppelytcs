@@ -6,6 +6,11 @@ export interface ShopeeCredential {
   expiresAt: Date;
   /** Last failed refresh; set while the shop needs to be reconnected. */
   refreshFailedAt: Date | null;
+  /**
+   * The stored tokens could not be decrypted (the key changed), so they are
+   * empty here and only a new connection brings the shop back.
+   */
+  tokensUnreadable?: boolean;
 }
 
 export interface ConnectionStatus {
@@ -20,7 +25,8 @@ export function connectionStatus(
 ): ConnectionStatus {
   return {
     connected: credential !== null,
-    needsReconnect: !!credential?.refreshFailedAt,
+    needsReconnect:
+      !!credential?.refreshFailedAt || !!credential?.tokensUnreadable,
     shopId: credential?.shopId ?? null,
     expiresAt: credential?.expiresAt ?? null,
   };
@@ -31,6 +37,7 @@ export function needsReconnectToSync(
   credential: ShopeeCredential,
   now: Date,
 ): boolean {
+  if (credential.tokensUnreadable) return true;
   return !!credential.refreshFailedAt && credential.expiresAt <= now;
 }
 

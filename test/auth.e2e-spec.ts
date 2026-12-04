@@ -119,6 +119,19 @@ describe('Auth (e2e)', () => {
     await call('10.0.0.2').expect(400);
   });
 
+  it('refuses a password that only matches in its first 72 bytes', async () => {
+    const password = 'a'.repeat(72);
+    const email = credentials.email;
+    await http().post('/auth/register').send({ email, password }).expect(201);
+
+    await http().post('/auth/login').send({ email, password }).expect(200);
+    const response = await http()
+      .post('/auth/login')
+      .send({ email, password: `${password}WRONG-SUFFIX` })
+      .expect(401);
+    expect(response.body).toMatchObject({ code: 'invalid_credentials' });
+  });
+
   it('logs out with 204 only when authenticated', async () => {
     const { bearer } = await signUp(app, credentials.email);
 

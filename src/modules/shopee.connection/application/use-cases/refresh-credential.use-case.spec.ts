@@ -118,6 +118,41 @@ describe('RefreshCredentialUseCase', () => {
     expect(api.refreshes).toHaveLength(1);
   });
 
+  it('sends nothing after waiting too long to still save the answer', async () => {
+    let clock = NOW.getTime();
+    refresh = new RefreshCredentialUseCase(
+      credentials,
+      api,
+      () => new Date(clock),
+    );
+    api.refreshAnswer = () => {
+      clock += 16_000;
+      return Promise.reject(new ShopeeUnavailableError('x'));
+    };
+
+    const results = await Promise.allSettled([
+      refresh.execute('ana'),
+      refresh.execute('ana'),
+    ]);
+
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected']);
+    expect(api.refreshes).toHaveLength(1);
+  });
+
+  it('asks to reconnect, without calling Shopee, when the tokens cannot be read', async () => {
+    Object.assign(stored(), {
+      accessToken: '',
+      refreshToken: '',
+      tokensUnreadable: true,
+    });
+
+    await expect(refresh.execute('ana')).rejects.toThrow(
+      ShopeeRefreshFailedError,
+    );
+    expect(api.refreshes).toHaveLength(0);
+    expect(stored().refreshFailedAt).toBeNull();
+  });
+
   it('waits for a running refresh on shutdown and starts no other', async () => {
     const release = hold();
     const running = refresh.execute('ana');

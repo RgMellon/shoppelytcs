@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Prisma, type ShopeeCredential as Row } from '@prisma/client';
 import {
   DifferentShopNotSupportedError,
@@ -15,6 +16,8 @@ import type { TokenCipher } from './token-cipher';
 const TRANSACTION = { timeout: 30_000, maxWait: 15_000 };
 
 export class ShopeeCredentialPrismaRepository implements ShopeeCredentialRepository {
+  private readonly logger = new Logger(ShopeeCredentialPrismaRepository.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cipher: TokenCipher,
@@ -109,10 +112,22 @@ export class ShopeeCredentialPrismaRepository implements ShopeeCredentialReposit
     return {
       userId: row.userId,
       shopId: row.shopId,
-      accessToken: this.cipher.decrypt(row.accessToken),
-      refreshToken: this.cipher.decrypt(row.refreshToken),
+      ...this.readTokens(row),
       expiresAt: row.expiresAt,
       refreshFailedAt: row.refreshFailedAt,
     };
+  }
+
+  private readTokens(row: Row) {
+    try {
+      return {
+        accessToken: this.cipher.decrypt(row.accessToken),
+        refreshToken: this.cipher.decrypt(row.refreshToken),
+      };
+    } catch {
+      // The row stays as it is: restoring the right key recovers the tokens.
+      this.logger.warn(`Unreadable Shopee tokens for user ${row.userId}`);
+      return { accessToken: '', refreshToken: '', tokensUnreadable: true };
+    }
   }
 }

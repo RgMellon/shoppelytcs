@@ -13,5 +13,7 @@ No encerramento, o refresh em andamento é gravado antes de o Prisma desconectar
 memória, que não vale entre instâncias.
 
 ## Consequências
-Cada refresh em andamento ocupa uma conexão do pool. Se o processo morrer sem aviso entre a resposta
+Cada refresh em andamento ocupa uma conexão do pool. A espera pela trava gasta o mesmo timeout da
+transação: quem esperou mais de 15 s desiste sem chamar a Shopee, para que um par novo sempre tenha
+tempo de ser gravado. Se o processo morrer sem aviso entre a resposta
 e a gravação, o par se perde.
