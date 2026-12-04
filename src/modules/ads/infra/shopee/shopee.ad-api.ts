@@ -1,4 +1,3 @@
-import { ShopeeRequestFailedError } from '../../../../common/errors/shopee.errors';
 import type { Pacer } from '../../../../common/shopee/pacer';
 import {
   flag,
@@ -12,6 +11,7 @@ import {
 import { withRetries, type RetryPolicy } from '../../../../common/shopee/retry';
 import type { ShopeeShopGateway } from '../../../shopee.connection/application/shopee-shop.gateway';
 import type { AdSession, AdSource, CampaignPage } from '../../domain/ad.source';
+import { callFailure } from '../../domain/call-failure';
 import type { CampaignSettings } from '../../domain/campaign';
 import type { DayWindow } from '../../domain/day-window';
 import type { DraftDay } from '../../domain/performance';
@@ -19,16 +19,10 @@ import type { DraftDay } from '../../domain/performance';
 const LIST_LIMIT = 5000;
 const GAP_AFTER_CALL_MS = 200;
 
-const RETRIABLE = ['ads_error_rate_limit', 'error_auth', 'too_many_requests'];
-
 export const ADS_RETRIES: RetryPolicy = {
   delaysMs: [1_000, 3_000, 9_000],
-  retries: isTransient,
+  retries: (error) => callFailure(error.shopeeError) === 'unanswered',
 };
-
-export function isTransient(error: ShopeeRequestFailedError) {
-  return !error.shopeeError || RETRIABLE.includes(error.shopeeError);
-}
 
 type Gateway = Pick<ShopeeShopGateway, 'session'>;
 type ShopSession = Awaited<ReturnType<Gateway['session']>>;

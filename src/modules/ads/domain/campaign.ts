@@ -34,4 +34,5 @@ export interface Campaign extends CampaignDuration {
   isListed: boolean;
   budget: number | null;
   lastListedAt: Date | null;
+  unlistedAt: Date | null;
 }

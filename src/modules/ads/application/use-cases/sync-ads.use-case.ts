@@ -1,10 +1,13 @@
 import { DomainError } from '../../../../common/errors/domain.error';
 import { ShopeeRequestFailedError } from '../../../../common/errors/shopee.errors';
+import { SyncGuard } from '../../../../common/sync/sync-guard';
 import type { AdRepository } from '../../domain/ad.repository';
 import type { AdSession, AdSource } from '../../domain/ad.source';
-import type { AdOwner, ListedCampaign } from '../../domain/campaign';
+import { callFailure, type CallFailure } from '../../domain/call-failure';
+import type { AdOwner, Campaign, ListedCampaign } from '../../domain/campaign';
 import { lastDays, splitDays, type DayWindow } from '../../domain/day-window';
 import { readWindow } from '../../domain/performance';
+import { daysAtRisk, isStillRequested } from '../../domain/removed-campaign';
 import {
   syncStatus,
   type SyncError,
@@ -12,6 +15,7 @@ import {
 } from '../../domain/sync-log';
 
 const BATCH_SIZE = 100;
+const CONSECUTIVE_FAILURE_LIMIT = 5;
 
 interface Plan {
   trigger: SyncTrigger;
@@ -21,24 +25,39 @@ interface Plan {
 interface Walk {
   session: AdSession;
   owner: AdOwner;
+  windows: DayWindow[];
   found: string[];
-  failed: Set<string>;
+  removed: Campaign[];
+  settled: Set<string>;
+  windowsRead: Map<string, number>;
   withData: Set<string>;
   errors: SyncError[];
+  failuresInARow: number;
+  cut: boolean;
+}
+
+interface Reading<T> {
+  read: (ids: string[]) => Promise<T>;
+  accept: (ids: string[], value: T) => Promise<void>;
+  reject: (id: string, code: string, failure: CallFailure) => void;
 }
 
 export class SyncAdsUseCase {
+  private readonly guard = new SyncGuard();
+
   constructor(
     private readonly ads: AdRepository,
     private readonly source: AdSource,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async execute(userId: string, days: number) {
-    const session = await this.source.open(userId);
-    return this.sync(userId, session, {
-      trigger: 'manual',
-      window: lastDays(days, this.now()),
+  execute(userId: string, days: number) {
+    return this.guard.run(userId, async () => {
+      const session = await this.source.open(userId);
+      return this.sync(userId, session, {
+        trigger: 'manual',
+        window: lastDays(days, this.now()),
+      });
     });
   }
 
@@ -47,10 +66,15 @@ export class SyncAdsUseCase {
     const walk: Walk = {
       session,
       owner,
+      windows: splitDays(plan.window),
       found: [],
-      failed: new Set(),
+      removed: [],
+      settled: new Set(),
+      windowsRead: new Map(),
       withData: new Set(),
       errors: [],
+      failuresInARow: 0,
+      cut: false,
     };
     const log = await this.ads.startLog(owner, {
       trigger: plan.trigger,
@@ -59,28 +83,37 @@ export class SyncAdsUseCase {
     });
     try {
       const campaigns = await this.list(walk);
-      await this.ads.saveListed(owner, campaigns, this.now());
+      await this.remember(walk, campaigns, log.startedAt);
       await this.readSettings(walk);
-      for (const window of splitDays(plan.window)) {
-        await this.readPerformance(walk, window);
+      for (const window of walk.windows) {
+        await this.readListed(walk, window);
+        await this.readRemoved(walk, window);
       }
     } catch (error) {
       walk.errors.push(failure(errorCode(error)));
-      await this.finish(log.id, walk, false);
+      const finished = await this.finish(log.id, walk, false);
+      if (error instanceof ShopeeRequestFailedError) return finished;
       throw error;
     }
-    return this.finish(log.id, walk, true);
+    return this.finish(log.id, walk, !walk.cut);
   }
 
   private finish(logId: string, walk: Walk, listingComplete: boolean) {
-    const failed = walk.found.filter((id) => walk.failed.has(id)).length;
+    const synced = walk.found.filter(
+      (id) =>
+        walk.settled.has(id) &&
+        walk.windowsRead.get(id) === walk.windows.length,
+    ).length;
     return this.ads.finishLog(logId, {
       status: syncStatus(walk.withData.size, walk.errors),
       listingComplete,
-      campaignIds: walk.found,
+      campaignIds: [
+        ...walk.found,
+        ...walk.removed.map((campaign) => campaign.campaignId),
+      ],
       campaignsFound: walk.found.length,
-      campaignsSynced: listingComplete ? walk.found.length - failed : 0,
-      campaignsFailed: listingComplete ? failed : walk.found.length,
+      campaignsSynced: synced,
+      campaignsFailed: walk.found.length - synced,
       errors: walk.errors,
       finishedAt: this.now(),
     });
@@ -101,51 +134,122 @@ export class SyncAdsUseCase {
       }
       offset += page.campaigns.length;
     }
-    walk.found = [...campaigns.keys()];
     return [...campaigns.values()];
   }
 
-  private async readSettings(walk: Walk) {
-    for (const batch of batches(walk.found)) {
-      const answer = await this.call(() => walk.session.settings(batch));
-      if ('failure' in answer) {
-        for (const id of batch) this.fail(walk, id, answer.failure);
-        continue;
-      }
-      for (const id of batch) {
-        const settings = answer.value.find((entry) => entry.campaignId === id);
-        if (!settings) {
-          this.fail(walk, id, 'settings_missing');
-          continue;
+  private async remember(
+    walk: Walk,
+    campaigns: ListedCampaign[],
+    startedAt: Date,
+  ) {
+    walk.found = campaigns.map((campaign) => campaign.campaignId);
+    await this.ads.saveListed(walk.owner, campaigns, startedAt);
+    await this.ads.markUnlisted(walk.owner, walk.found, startedAt);
+    const unlisted = await this.ads.findUnlisted(walk.owner);
+    walk.removed = unlisted.filter((campaign) =>
+      isStillRequested(campaign, startedAt),
+    );
+  }
+
+  private readSettings(walk: Walk) {
+    return this.inBatches(walk, walk.found, {
+      read: (ids) => walk.session.settings(ids),
+      accept: async (ids, answer) => {
+        for (const id of ids) {
+          const settings = answer.find((entry) => entry.campaignId === id);
+          if (!settings) {
+            this.fail(walk, id, 'settings_missing');
+            continue;
+          }
+          const saved = await this.save(walk, id, null, () =>
+            this.ads.saveSettings(walk.owner, settings),
+          );
+          if (saved) walk.settled.add(id);
         }
-        await this.save(walk, id, null, () =>
-          this.ads.saveSettings(walk.owner, settings),
-        );
-      }
+      },
+      reject: (id, code) => this.fail(walk, id, code),
+    });
+  }
+
+  private readListed(walk: Walk, window: DayWindow) {
+    return this.readPerformance(walk, window, walk.found, (id, code) =>
+      this.fail(walk, id, code, window),
+    );
+  }
+
+  private readRemoved(walk: Walk, window: DayWindow) {
+    const ids = walk.removed.map((campaign) => campaign.campaignId);
+    return this.readPerformance(walk, window, ids, (id, code, kind) => {
+      const campaign = walk.removed.find((entry) => entry.campaignId === id)!;
+      const atRisk = daysAtRisk(campaign, window);
+      if (!atRisk) return;
+      this.fail(
+        walk,
+        id,
+        kind === 'refused' ? 'campaign_removed' : code,
+        atRisk,
+      );
+    });
+  }
+
+  private readPerformance(
+    walk: Walk,
+    window: DayWindow,
+    campaignIds: string[],
+    reject: (id: string, code: string, failure: CallFailure) => void,
+  ) {
+    return this.inBatches(walk, campaignIds, {
+      read: (ids) => walk.session.performance(ids, window),
+      accept: async (ids, answer) => {
+        for (const id of ids) {
+          const days = readWindow(answer.get(id), window);
+          if (!days) {
+            reject(id, 'invalid_performance', 'unreadable');
+            continue;
+          }
+          const saved = await this.save(walk, id, window, () =>
+            this.ads.saveDays(walk.owner, id, days),
+          );
+          if (!saved) continue;
+          walk.withData.add(id);
+          walk.windowsRead.set(id, (walk.windowsRead.get(id) ?? 0) + 1);
+        }
+      },
+      reject,
+    });
+  }
+
+  private async inBatches<T>(walk: Walk, ids: string[], reading: Reading<T>) {
+    for (let start = 0; start < ids.length; start += BATCH_SIZE) {
+      await this.isolate(walk, ids.slice(start, start + BATCH_SIZE), reading);
     }
   }
 
-  private async readPerformance(walk: Walk, window: DayWindow) {
-    for (const batch of batches(walk.found)) {
-      const answer = await this.call(() =>
-        walk.session.performance(batch, window),
-      );
-      if ('failure' in answer) {
-        for (const id of batch) this.fail(walk, id, answer.failure, window);
-        continue;
+  private async isolate<T>(
+    walk: Walk,
+    ids: string[],
+    reading: Reading<T>,
+  ): Promise<void> {
+    if (walk.cut) return;
+    let value: T;
+    try {
+      value = await reading.read(ids);
+    } catch (error) {
+      if (!(error instanceof ShopeeRequestFailedError)) throw error;
+      const kind = callFailure(error.shopeeError);
+      walk.failuresInARow = kind === 'unanswered' ? walk.failuresInARow + 1 : 0;
+      walk.cut = walk.failuresInARow === CONSECUTIVE_FAILURE_LIMIT;
+      if (kind === 'refused' && ids.length > 1) {
+        const half = Math.ceil(ids.length / 2);
+        await this.isolate(walk, ids.slice(0, half), reading);
+        await this.isolate(walk, ids.slice(half), reading);
+        return;
       }
-      for (const id of batch) {
-        const days = readWindow(answer.value.get(id), window);
-        if (!days) {
-          this.fail(walk, id, 'invalid_performance', window);
-          continue;
-        }
-        const saved = await this.save(walk, id, window, () =>
-          this.ads.saveDays(walk.owner, id, days),
-        );
-        if (saved) walk.withData.add(id);
-      }
+      for (const id of ids) reading.reject(id, errorCode(error), kind);
+      return;
     }
+    walk.failuresInARow = 0;
+    await reading.accept(ids, value);
   }
 
   private async save(
@@ -169,7 +273,6 @@ export class SyncAdsUseCase {
     code: string,
     window: DayWindow | null = null,
   ) {
-    walk.failed.add(campaignId);
     walk.errors.push({
       campaignId,
       from: window?.from ?? null,
@@ -177,25 +280,6 @@ export class SyncAdsUseCase {
       code,
     });
   }
-
-  private async call<T>(
-    work: () => Promise<T>,
-  ): Promise<{ value: T } | { failure: string }> {
-    try {
-      return { value: await work() };
-    } catch (error) {
-      if (!(error instanceof ShopeeRequestFailedError)) throw error;
-      return { failure: errorCode(error) };
-    }
-  }
-}
-
-function batches(ids: string[]) {
-  const result: string[][] = [];
-  for (let start = 0; start < ids.length; start += BATCH_SIZE) {
-    result.push(ids.slice(start, start + BATCH_SIZE));
-  }
-  return result;
 }
 
 function failure(code: string): SyncError {

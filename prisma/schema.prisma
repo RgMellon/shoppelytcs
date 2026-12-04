@@ -191,6 +191,7 @@ model AdCampaign {
   campaignStatus   String?              @map("campaign_status") @db.VarChar(50)
   itemIds          BigInt[]             @default([]) @map("item_ids")
   isListed         Boolean              @default(true) @map("is_listed")
+  unlistedAt       DateTime?            @map("unlisted_at") @db.Timestamptz
   budget           Decimal?             @db.Decimal(12, 2)
   startsAt         DateTime?            @map("starts_at") @db.Timestamptz
   endsAt           DateTime?            @map("ends_at") @db.Timestamptz

@@ -7,6 +7,7 @@ import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.
 import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
 import { AdAccess } from './application/ad-access';
 import { GetCampaignPerformanceUseCase } from './application/use-cases/get-campaign-performance.use-case';
+import { ListSyncLogsUseCase } from './application/use-cases/list-sync-logs.use-case';
 import { SyncAdsUseCase } from './application/use-cases/sync-ads.use-case';
 import { AD_REPOSITORY, type AdRepository } from './domain/ad.repository';
 import { AD_SOURCE, type AdSource } from './domain/ad.source';
@@ -39,6 +40,12 @@ import { AdsController } from './interface/ads.controller';
       inject: [AD_REPOSITORY, AD_SOURCE],
       useFactory: (ads: AdRepository, source: AdSource) =>
         new SyncAdsUseCase(ads, source),
+    },
+    {
+      provide: ListSyncLogsUseCase,
+      inject: [AD_REPOSITORY, AdAccess],
+      useFactory: (ads: AdRepository, access: AdAccess) =>
+        new ListSyncLogsUseCase(ads, access),
     },
     {
       provide: GetCampaignPerformanceUseCase,

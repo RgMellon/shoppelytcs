@@ -4,7 +4,7 @@ import type {
   AdSyncLog as LogRow,
 } from '@prisma/client';
 import type { PrismaService } from '../../../../common/prisma/prisma.service';
-import type { AdRepository } from '../../domain/ad.repository';
+import type { AdRepository, Slice } from '../../domain/ad.repository';
 import type {
   AdOwner,
   Campaign,
@@ -36,6 +36,7 @@ export class AdPrismaRepository implements AdRepository {
           shopId,
           adType: adType ?? undefined,
           isListed: true,
+          unlistedAt: null,
           syncedAt: listedAt,
         };
         return this.prisma.adCampaign.upsert({
@@ -45,6 +46,30 @@ export class AdPrismaRepository implements AdRepository {
         });
       }),
     );
+  }
+
+  async markUnlisted(
+    { userId, shopId }: AdOwner,
+    listedIds: string[],
+    unlistedAt: Date,
+  ) {
+    await this.prisma.adCampaign.updateMany({
+      where: {
+        userId,
+        shopId,
+        isListed: true,
+        campaignId: { notIn: listedIds.map(BigInt) },
+      },
+      data: { isListed: false, unlistedAt },
+    });
+  }
+
+  async findUnlisted({ userId, shopId }: AdOwner) {
+    const rows = await this.prisma.adCampaign.findMany({
+      where: { userId, shopId, isListed: false },
+      orderBy: { campaignId: 'asc' },
+    });
+    return rows.map(toCampaign);
   }
 
   async saveSettings({ userId }: AdOwner, settings: CampaignSettings) {
@@ -126,6 +151,20 @@ export class AdPrismaRepository implements AdRepository {
     );
   }
 
+  async findLogs({ userId, shopId }: AdOwner, { skip, take }: Slice) {
+    const where = { userId, shopId };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.adSyncLog.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take,
+      }),
+      this.prisma.adSyncLog.count({ where }),
+    ]);
+    return { logs: rows.map(toLog), total };
+  }
+
   async finishLog(id: string, result: SyncResult) {
     return toLog(
       await this.prisma.adSyncLog.update({
@@ -194,6 +233,7 @@ function toCampaign(row: CampaignRow): Campaign {
     startsAt: row.startsAt,
     endsAt: row.endsAt,
     lastListedAt: row.syncedAt,
+    unlistedAt: row.unlistedAt,
   };
 }
 
