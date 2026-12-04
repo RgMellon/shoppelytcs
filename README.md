@@ -38,7 +38,7 @@ nvm use
 # 2. instalar as dependências
 yarn install
 
-# 3. criar o arquivo de variáveis de ambiente
+# 3. criar o arquivo de variáveis de ambiente e preencher os segredos e as chaves da Shopee
 cp .env.example .env
 
 # 4. subir o PostgreSQL e esperar ficar saudável
@@ -51,6 +51,8 @@ yarn prisma:generate
 # 6. subir a API em modo de desenvolvimento
 yarn start:dev
 ```
+
+A API não sobe sem as variáveis do `.env.example`. Toda rota exige `Authorization: Bearer <token>`, menos `POST /auth/register` e `POST /auth/login`.
 
 A API responde em `http://localhost:3000`. Para usar outra porta, defina `PORT` no terminal: `PORT=3001 yarn start:dev`.
 
