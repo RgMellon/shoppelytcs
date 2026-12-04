@@ -36,3 +36,17 @@ export interface Product extends Omit<SyncedProduct, 'variants'> {
 export function activeVariants(product: Product): Variant[] {
   return product.variants.filter((variant) => variant.isActive);
 }
+
+export function minPrice(product: Product): number | null {
+  const prices = activeVariants(product)
+    .map((variant) => variant.price)
+    .filter((price) => price !== null);
+  return prices.length ? Math.min(...prices) : null;
+}
+
+export function totalStock(product: Product): number {
+  return activeVariants(product).reduce(
+    (total, variant) => total + variant.stockAvailable,
+    0,
+  );
+}

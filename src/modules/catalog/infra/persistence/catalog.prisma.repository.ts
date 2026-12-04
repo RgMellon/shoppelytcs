@@ -8,6 +8,7 @@ import type { PrismaService } from '../../../../common/prisma/prisma.service';
 import type {
   CatalogRepository,
   FinishedRun,
+  ProductQuery,
 } from '../../domain/catalog.repository';
 import {
   ACTIVE_STATUS,
@@ -70,6 +71,29 @@ export class CatalogPrismaRepository implements CatalogRepository {
       include: WITH_VARIANTS,
     });
     return row && toProduct(row);
+  }
+
+  async findProducts(
+    { userId, shopId }: CatalogOwner,
+    { status, skip, take }: ProductQuery,
+  ) {
+    const where: Prisma.ProductWhereInput = {
+      userId,
+      shopId,
+      ...(status === 'active' && { status: ACTIVE_STATUS }),
+      ...(status === 'inactive' && { NOT: { status: ACTIVE_STATUS } }),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.product.findMany({
+        where,
+        include: WITH_VARIANTS,
+        orderBy: [{ name: 'asc' }, { itemId: 'asc' }],
+        skip,
+        take,
+      }),
+      this.prisma.product.count({ where }),
+    ]);
+    return { products: rows.map(toProduct), total };
   }
 
   async listPresentItemIds({ userId, shopId }: CatalogOwner) {

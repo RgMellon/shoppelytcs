@@ -17,6 +17,11 @@ import type {
 export class FakeCatalogRepository implements CatalogRepository {
   readonly products = new Map<string, Product>();
 
+  findProducts() {
+    const products = [...this.products.values()];
+    return Promise.resolve({ products, total: products.length });
+  }
+
   saveProduct(_: CatalogOwner, product: SyncedProduct, syncedAt: Date) {
     this.products.set(product.itemId, {
       ...product,

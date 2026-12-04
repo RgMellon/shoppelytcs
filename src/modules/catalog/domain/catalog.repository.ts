@@ -9,7 +9,19 @@ export interface FinishedRun {
   coveredCatalog: boolean;
 }
 
+export type StatusFilter = 'active' | 'inactive';
+
+export interface ProductQuery {
+  status?: StatusFilter;
+  skip: number;
+  take: number;
+}
+
 export interface CatalogRepository {
+  findProducts(
+    owner: CatalogOwner,
+    query: ProductQuery,
+  ): Promise<{ products: Product[]; total: number }>;
   saveProduct(
     owner: CatalogOwner,
     product: SyncedProduct,
