@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                     String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                  String                  @unique @db.VarChar(255)
+  passwordHash           String                  @map("password_hash") @db.VarChar(255)
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  shopeeCredentials      ShopeeCredential[]
+  products               Product[]
+  orders                 Order[]
+  orderSyncLogs          OrderSyncLog[]
+  adCampaigns            AdCampaign[]
+  adSyncLogs             AdSyncLog[]
+  profitabilitySnapshots ProfitabilitySnapshot[]
+
+  @@map("users")
+}
+
+model ShopeeCredential {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id])
+  shopId       BigInt   @map("shop_id")
+  accessToken  String   @map("access_token")
+  refreshToken String   @map("refresh_token")
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("shopee_credentials")
+}
+
+model Product {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  user      User             @relation(fields: [userId], references: [id])
+  itemId    BigInt           @unique @map("item_id")
+  name      String
+  status    String?          @db.VarChar(50)
+  hasModel  Boolean          @default(false) @map("has_model")
+  syncedAt  DateTime?        @map("synced_at") @db.Timestamptz
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  variants  ProductVariant[]
+
+  @@index([userId], map: "idx_products_user")
+  @@map("products")
+}
+
+model ProductVariant {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId      String       @map("product_id") @db.Uuid
+  product        Product      @relation(fields: [productId], references: [id])
+  modelId        BigInt       @map("model_id")
+  name           String?      @db.VarChar(255)
+  price          Decimal?     @db.Decimal(10, 2)
+  originalPrice  Decimal?     @map("original_price") @db.Decimal(10, 2)
+  stockAvailable Int          @default(0) @map("stock_available")
+  stockReserved  Int          @default(0) @map("stock_reserved")
+  syncedAt       DateTime?    @map("synced_at") @db.Timestamptz
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  cost           ProductCost?
+
+  @@unique([productId, modelId])
+  @@index([productId], map: "idx_product_variants_product")
+  @@map("product_variants")
+}
+
+model ProductCost {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  variantId      String         @unique @map("variant_id") @db.Uuid
+  variant        ProductVariant @relation(fields: [variantId], references: [id])
+  filamentCost   Decimal?       @map("filament_cost") @db.Decimal(10, 2)
+  energyCost     Decimal?       @map("energy_cost") @db.Decimal(10, 2)
+  packagingCost  Decimal?       @map("packaging_cost") @db.Decimal(10, 2)
+  failureReserve Decimal?       @map("failure_reserve") @db.Decimal(10, 2)
+  shopeeFeePct   Decimal?       @map("shopee_fee_pct") @db.Decimal(5, 4)
+  adsCost        Decimal?       @map("ads_cost") @db.Decimal(10, 2)
+  notes          String?
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("product_costs")
+}
+
+model Order {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String      @map("user_id") @db.Uuid
+  user            User        @relation(fields: [userId], references: [id])
+  orderSn         String      @unique @map("order_sn") @db.VarChar(100)
+  status          String      @db.VarChar(50)
+  totalAmount     Decimal?    @map("total_amount") @db.Decimal(10, 2)
+  buyerPaidAmount Decimal?    @map("buyer_paid_amount") @db.Decimal(10, 2)
+  payTime         DateTime?   @map("pay_time") @db.Timestamptz
+  createTime      DateTime    @map("create_time") @db.Timestamptz
+  updateTime      DateTime?   @map("update_time") @db.Timestamptz
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  items           OrderItem[]
+
+  @@index([userId, status], map: "idx_orders_user_status")
+  @@index([createTime], map: "idx_orders_create_time")
+  @@map("orders")
+}
+
+model OrderItem {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId         String   @map("order_id") @db.Uuid
+  order           Order    @relation(fields: [orderId], references: [id])
+  itemId          BigInt   @map("item_id")
+  modelId         BigInt?  @map("model_id")
+  itemName        String?  @map("item_name")
+  modelName       String?  @map("model_name") @db.VarChar(255)
+  qty             Int
+  discountedPrice Decimal? @map("discounted_price") @db.Decimal(10, 2)
+  originalPrice   Decimal? @map("original_price") @db.Decimal(10, 2)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([itemId], map: "idx_order_items_item_id")
+  @@index([modelId], map: "idx_order_items_model_id")
+  @@map("order_items")
+}
+
+model OrderSyncLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  user        User     @relation(fields: [userId], references: [id])
+  syncedFrom  DateTime @map("synced_from") @db.Timestamptz
+  syncedTo    DateTime @map("synced_to") @db.Timestamptz
+  ordersFound Int      @default(0) @map("orders_found")
+  ordersSaved Int      @default(0) @map("orders_saved")
+  status      String?  @db.VarChar(50)
+  error       String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("order_sync_logs")
+}
+
+model AdCampaign {
+  id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String               @map("user_id") @db.Uuid
+  user             User                 @relation(fields: [userId], references: [id])
+  campaignId       BigInt               @unique @map("campaign_id")
+  adName           String?              @map("ad_name")
+  adType           String?              @map("ad_type") @db.VarChar(50)
+  placement        String?              @db.VarChar(50)
+  campaignStatus   String?              @map("campaign_status") @db.VarChar(50)
+  syncedAt         DateTime?            @map("synced_at") @db.Timestamptz
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  dailyPerformance AdDailyPerformance[]
+
+  @@index([userId], map: "idx_ad_campaigns_user")
+  @@map("ad_campaigns")
+}
+
+model AdDailyPerformance {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campaignId  BigInt     @map("campaign_id")
+  campaign    AdCampaign @relation(fields: [campaignId], references: [campaignId])
+  date        DateTime   @db.Date
+  impression  Int        @default(0)
+  clicks      Int        @default(0)
+  ctr         Decimal?   @db.Decimal(8, 6)
+  expense     Decimal    @default(0) @db.Decimal(10, 2)
+  directOrder Int        @default(0) @map("direct_order")
+  broadOrder  Int        @default(0) @map("broad_order")
+  directGmv   Decimal    @default(0) @map("direct_gmv") @db.Decimal(10, 2)
+  broadGmv    Decimal    @default(0) @map("broad_gmv") @db.Decimal(10, 2)
+  directRoas  Decimal?   @map("direct_roas") @db.Decimal(8, 4)
+  broadRoas   Decimal?   @map("broad_roas") @db.Decimal(8, 4)
+  directAcos  Decimal?   @map("direct_acos") @db.Decimal(8, 4)
+  broadAcos   Decimal?   @map("broad_acos") @db.Decimal(8, 4)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([campaignId, date])
+  @@index([campaignId, date], map: "idx_ad_performance_campaign_date")
+  @@map("ad_daily_performance")
+}
+
+model AdSyncLog {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  user            User     @relation(fields: [userId], references: [id])
+  syncedFrom      DateTime @map("synced_from") @db.Date
+  syncedTo        DateTime @map("synced_to") @db.Date
+  campaignsFound  Int      @default(0) @map("campaigns_found")
+  campaignsSynced Int      @default(0) @map("campaigns_synced")
+  campaignsFailed Int      @default(0) @map("campaigns_failed")
+  status          String?  @db.VarChar(50)
+  error           String?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("ad_sync_logs")
+}
+
+model ProfitabilitySnapshot {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  user           User      @relation(fields: [userId], references: [id])
+  itemId         BigInt?   @map("item_id")
+  modelId        BigInt?   @map("model_id")
+  periodStart    DateTime? @map("period_start") @db.Date
+  periodEnd      DateTime? @map("period_end") @db.Date
+  revenue        Decimal?  @db.Decimal(10, 2)
+  productionCost Decimal?  @map("production_cost") @db.Decimal(10, 2)
+  shopeeFee      Decimal?  @map("shopee_fee") @db.Decimal(10, 2)
+  adsExpense     Decimal?  @map("ads_expense") @db.Decimal(10, 2)
+  netProfit      Decimal?  @map("net_profit") @db.Decimal(10, 2)
+  marginPct      Decimal?  @map("margin_pct") @db.Decimal(6, 4)
+  status         String?   @db.VarChar(20)
+  diagnosis      String[]
+  calculatedAt   DateTime? @map("calculated_at") @db.Timestamptz
+
+  @@map("profitability_snapshots")
+}
