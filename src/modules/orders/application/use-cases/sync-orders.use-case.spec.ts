@@ -38,7 +38,7 @@ function draft(orderSn: string): DraftOrder {
 
 const down = () => Promise.reject(new ShopeeRequestFailedError('error_server'));
 
-function setup(session: Partial<OrderSession>) {
+function setup(session: Partial<OrderSession>, clock = () => now) {
   const orders = new MemoryOrders();
   const full: OrderSession = {
     shopId: 55n,
@@ -48,7 +48,7 @@ function setup(session: Partial<OrderSession>) {
     ...session,
   };
   const source: OrderSource = { open: () => Promise.resolve(full) };
-  return { orders, sync: new SyncOrdersUseCase(orders, source, () => now) };
+  return { orders, sync: new SyncOrdersUseCase(orders, source, clock) };
 }
 
 const many = (count: number) =>
@@ -245,6 +245,51 @@ describe('SyncOrdersUseCase', () => {
     expect(asked).toEqual([
       ['2026-11-27T03:00:00.000Z', '2026-12-04T02:59:59.000Z', 'update_time'],
     ]);
+  });
+
+  it('catches up on the missed days before a manual sync', async () => {
+    let time = new Date('2026-12-01T15:00:00Z');
+    const asked: unknown[] = [];
+    const { sync, orders } = setup(
+      {
+        listPage: (window, field) => {
+          asked.push([window.from.toISOString(), field]);
+          return Promise.resolve({ orderSns: [], nextCursor: null });
+        },
+      },
+      () => time,
+    );
+    await sync.execute('u', 7);
+    time = now;
+    asked.length = 0;
+
+    const log = await sync.execute('u', 7);
+
+    expect(asked).toEqual([
+      ['2026-11-27T03:00:00.000Z', 'update_time'],
+      ['2026-11-27T15:00:00.000Z', 'create_time'],
+    ]);
+    expect(log.trigger).toBe('manual');
+    expect(orders.logs.map((entry) => entry.trigger)).toEqual([
+      'manual',
+      'scheduled',
+      'manual',
+    ]);
+  });
+
+  it('has nothing to catch up on before the first sync or after one today', async () => {
+    const asked: string[] = [];
+    const { sync } = setup({
+      listPage: (_, field) => {
+        asked.push(field);
+        return Promise.resolve({ orderSns: [], nextCursor: null });
+      },
+    });
+
+    await sync.execute('u', 7);
+    await sync.execute('u', 7);
+
+    expect(asked).toEqual(['create_time', 'create_time']);
   });
 
   it('logs the job of a shop that cannot be used', async () => {

@@ -2,7 +2,12 @@ import { DomainError } from '../../../../common/errors/domain.error';
 import { ShopeeRequestFailedError } from '../../../../common/errors/shopee.errors';
 import { SyncGuard } from '../../../../common/sync/sync-guard';
 import { assembleOrder, type OrderOwner } from '../../domain/order';
-import { jobWindow, ordersToRetry } from '../../domain/coverage';
+import {
+  coverageOf,
+  isBehind,
+  jobWindow,
+  ordersToRetry,
+} from '../../domain/coverage';
 import type { OrderRepository } from '../../domain/order.repository';
 import type {
   OrderSession,
@@ -53,21 +58,19 @@ export class SyncOrdersUseCase {
   ) {}
 
   execute(userId: string, days: number) {
-    return this.guard.run(userId, async () =>
-      this.sync(userId, await this.source.open(userId), {
+    return this.guard.run(userId, async () => {
+      const session = await this.source.open(userId);
+      await this.catchUp(userId, session);
+      return this.sync(userId, session, {
         trigger: 'manual',
         field: 'create_time',
         window: () => lastDays(days, this.now()),
-      }),
-    );
+      });
+    });
   }
 
   scheduled(account: OrderOwner) {
-    const plan: Plan = {
-      trigger: 'scheduled',
-      field: 'update_time',
-      window: (finished) => jobWindow(finished, this.now()),
-    };
+    const plan = this.dailyPlan();
     return this.guard.run(account.userId, async () => {
       let session: OrderSession;
       try {
@@ -78,6 +81,21 @@ export class SyncOrdersUseCase {
       }
       return this.sync(account.userId, session, plan);
     });
+  }
+
+  private dailyPlan(): Plan {
+    return {
+      trigger: 'scheduled',
+      field: 'update_time',
+      window: (finished) => jobWindow(finished, this.now()),
+    };
+  }
+
+  private async catchUp(userId: string, session: OrderSession) {
+    const owner = { userId, shopId: session.shopId };
+    const covered = coverageOf(await this.orders.finishedLogs(owner));
+    if (!isBehind(covered, this.now())) return;
+    await this.sync(userId, session, this.dailyPlan());
   }
 
   private async sync(userId: string, session: OrderSession, plan: Plan) {

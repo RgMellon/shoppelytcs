@@ -21,6 +21,10 @@ export function jobWindow(logs: SyncLog[], now: Date): TimeWindow {
   return { from, to: endOfYesterday(now) };
 }
 
+export function isBehind(coverage: TimeWindow | null, now: Date) {
+  return !!coverage && coverage.to < endOfYesterday(now);
+}
+
 export function isComplete(coverage: TimeWindow | null, from: Date, now: Date) {
   return (
     !!coverage && coverage.from <= from && coverage.to >= endOfYesterday(now)

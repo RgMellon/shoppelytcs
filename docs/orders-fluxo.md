@@ -30,6 +30,18 @@ sequenceDiagram
 | Busca por | data de criação | data de alteração |
 | Serve para | trazer histórico | pegar venda nova e mudança em pedido antigo |
 
+Antes do sync manual, se faltar algum dia, o sistema faz o que o job deixou de fazer:
+
+```mermaid
+flowchart TD
+    A["POST /orders/sync"] --> B{Cobertura termina antes do fim de ontem?}
+    B -- sim --> C["Roda o sync do job (log scheduled)"]
+    C --> D["Roda o sync manual pedido (log manual)"]
+    B -- "não, ou nunca sincronizou" --> D
+```
+
+Cada um dos dois syncs segue este caminho:
+
 ```mermaid
 flowchart TD
     A[Início: grava o log] --> B[Divide o período em janelas de até 15 dias]
@@ -52,6 +64,8 @@ flowchart TD
 - Se a loja da conta mudar ou a conexão cair, o sync para e mantém o que já gravou.
 
 ## De onde o job começa
+
+Vale para o job das 02:00 e para a recuperação feita antes do sync manual.
 
 A **cobertura** é o período em que os dados estão em dia. Só um sync que chegou ao fim com todas as
 janelas listadas a aumenta.

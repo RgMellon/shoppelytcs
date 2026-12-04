@@ -78,6 +78,47 @@ describe('Orders daily job (e2e)', () => {
     });
   });
 
+  it('recovers the missed days when the user syncs by hand', async () => {
+    const sale: FakeOrder = { ...oldSale, sn: 'OLD8', createdAt: daysAgo(8) };
+    orders.orders = [sale];
+    const { bearer } = await client.connected();
+    await client.sync(bearer, { days: 10 }).expect(200);
+    await ageLogs(3);
+    orders.orders = [{ ...sale, status: 'CANCELLED', updatedAt: daysAgo(2) }];
+
+    await client.sync(bearer, { days: 7 }).expect(200);
+
+    const order = await client.body<OrderDto>(
+      client.get(bearer, '/orders/OLD8'),
+    );
+    expect(order.status).toBe('CANCELLED');
+    expect(
+      await client.body(client.get(bearer, '/orders/summary?period=7d')),
+    ).toMatchObject({ complete: true });
+    expect((await logs(bearer)).items).toMatchObject([
+      { trigger: 'manual' },
+      { trigger: 'scheduled', status: 'success' },
+      { trigger: 'manual' },
+    ]);
+  });
+
+  async function ageLogs(days: number) {
+    const prisma = app.get(PrismaService);
+    const earlier = (date: Date) =>
+      new Date(date.getTime() - days * 86_400_000);
+    for (const log of await prisma.orderSyncLog.findMany()) {
+      await prisma.orderSyncLog.update({
+        where: { id: log.id },
+        data: {
+          syncedFrom: earlier(log.syncedFrom),
+          syncedTo: earlier(log.syncedTo),
+          createdAt: earlier(log.createdAt),
+          finishedAt: log.finishedAt && earlier(log.finishedAt),
+        },
+      });
+    }
+  }
+
   it('logs the account that must reconnect and goes on to the next', async () => {
     const ana = await client.connected();
     const bia = await client.connected('bia@loja.com', 77);
