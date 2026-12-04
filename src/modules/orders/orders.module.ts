@@ -7,6 +7,7 @@ import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.
 import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
 import { OrderAccess } from './application/order-access';
 import { GetOrderUseCase } from './application/use-cases/get-order.use-case';
+import { ListSyncLogsUseCase } from './application/use-cases/list-sync-logs.use-case';
 import { SyncOrdersUseCase } from './application/use-cases/sync-orders.use-case';
 import {
   ORDER_REPOSITORY,
@@ -42,6 +43,12 @@ import { OrdersController } from './interface/orders.controller';
       inject: [ORDER_REPOSITORY, ORDER_SOURCE],
       useFactory: (orders: OrderRepository, source: OrderSource) =>
         new SyncOrdersUseCase(orders, source),
+    },
+    {
+      provide: ListSyncLogsUseCase,
+      inject: [ORDER_REPOSITORY, OrderAccess],
+      useFactory: (orders: OrderRepository, access: OrderAccess) =>
+        new ListSyncLogsUseCase(orders, access),
     },
     {
       provide: GetOrderUseCase,

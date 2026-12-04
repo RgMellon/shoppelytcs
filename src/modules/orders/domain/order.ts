@@ -70,6 +70,10 @@ export function assembleOrder(draft: DraftOrder): Order | null {
   };
 }
 
+export function replaces(storedUpdateTime: Date | null, incoming: Order) {
+  return !storedUpdateTime || incoming.updateTime >= storedUpdateTime;
+}
+
 function assembleItem(draft: DraftItem): OrderItem | null {
   const { itemId, modelId, quantity, discountedPrice } = draft;
   if (!itemId || modelId === null) return null;

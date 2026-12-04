@@ -1,4 +1,9 @@
-import { assembleOrder, type DraftItem, type DraftOrder } from './order';
+import {
+  assembleOrder,
+  replaces,
+  type DraftItem,
+  type DraftOrder,
+} from './order';
 
 const item: DraftItem = {
   itemId: '100',
@@ -69,5 +74,18 @@ describe('assembleOrder', () => {
   ])('rejects the whole order when an item has %s', (_, change) => {
     const items = [item, { ...item, ...change }];
     expect(assembleOrder({ ...draft, items })).toBeNull();
+  });
+});
+
+describe('replaces', () => {
+  const order = assembleOrder(draft)!;
+
+  it.each([
+    [null, true],
+    [new Date('2026-11-01T10:00:00Z'), true],
+    [order.updateTime, true],
+    [new Date('2026-11-02T10:00:01Z'), false],
+  ])('against a stored update time of %p answers %p', (stored, expected) => {
+    expect(replaces(stored, order)).toBe(expected);
   });
 });

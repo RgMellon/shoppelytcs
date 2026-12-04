@@ -4,8 +4,13 @@ import type {
   OrderSyncLog as LogRow,
 } from '@prisma/client';
 import type { PrismaService } from '../../../../common/prisma/prisma.service';
-import type { Order, OrderItem, OrderOwner } from '../../domain/order';
-import type { OrderRepository } from '../../domain/order.repository';
+import {
+  replaces,
+  type Order,
+  type OrderItem,
+  type OrderOwner,
+} from '../../domain/order';
+import type { OrderRepository, Slice } from '../../domain/order.repository';
 import type {
   NewSyncLog,
   SyncError,
@@ -26,6 +31,11 @@ export class OrderPrismaRepository implements OrderRepository {
     const { orderSn, items, ...fields } = order;
     const data = { shopId, ...fields };
     await this.prisma.$transaction(async (tx) => {
+      const stored = await tx.order.findUnique({
+        where: { userId_orderSn: { userId, orderSn } },
+        select: { updateTime: true },
+      });
+      if (stored && !replaces(stored.updateTime, order)) return;
       const { id: orderId } = await tx.order.upsert({
         where: { userId_orderSn: { userId, orderSn } },
         create: { userId, orderSn, ...data },
@@ -53,6 +63,20 @@ export class OrderPrismaRepository implements OrderRepository {
         data: { userId, shopId, createdAt: startedAt, ...fields },
       }),
     );
+  }
+
+  async findLogs({ userId, shopId }: OrderOwner, { skip, take }: Slice) {
+    const where = { userId, shopId };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.orderSyncLog.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take,
+      }),
+      this.prisma.orderSyncLog.count({ where }),
+    ]);
+    return { logs: rows.map(toLog), total };
   }
 
   async finishLog(id: string, result: SyncResult) {
