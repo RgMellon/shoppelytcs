@@ -1,6 +1,6 @@
 ---
 name: engineering
-description: Padrões de arquitetura do shopeelytics (NestJS, camadas, módulos, DTOs, injeção de dependência, erros, ADRs). Use antes de criar, alterar ou revisar qualquer código em src/, ao planejar um módulo novo ou ao tomar uma decisão técnica.
+description: Padrões de arquitetura do shopeelytics (NestJS, camadas, módulos, DTOs, injeção de dependência, erros, ADRs). Use somente ao criar módulo, arquivo ou camada, mover código, mudar limites entre módulos, tomar uma decisão técnica ou revisar arquitetura. Não use para lint, ajuste de testes existentes, correção de bug ou refactor local em arquivos que já estão no lugar certo.
 ---
 
 # Engineering

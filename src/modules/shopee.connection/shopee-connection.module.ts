@@ -4,6 +4,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CheckSyncAccessUseCase } from './application/use-cases/check-sync-access.use-case';
 import { ConnectShopUseCase } from './application/use-cases/connect-shop.use-case';
+import { ConnectedShopQuery } from './application/connected-shop.query';
 import { ShopeeShopGateway } from './application/shopee-shop.gateway';
 import { GetAuthorizationUrlUseCase } from './application/use-cases/get-authorization-url.use-case';
 import { GetConnectionStatusUseCase } from './application/use-cases/get-connection-status.use-case';
@@ -29,10 +30,21 @@ import { ShopeeConnectionController } from './interface/shopee-connection.contro
 @Module({
   imports: [JwtModule.register({})],
   controllers: [ShopeeConnectionController],
-  exports: [ShopeeAuthGuard, CheckSyncAccessUseCase, ShopeeShopGateway],
+  exports: [
+    ShopeeAuthGuard,
+    CheckSyncAccessUseCase,
+    ShopeeShopGateway,
+    ConnectedShopQuery,
+  ],
   providers: [
     ShopeeAuthGuard,
     RefreshDueScheduler,
+    {
+      provide: ConnectedShopQuery,
+      inject: [SHOPEE_CREDENTIAL_REPOSITORY],
+      useFactory: (credentials: ShopeeCredentialRepository) =>
+        new ConnectedShopQuery(credentials),
+    },
     {
       provide: RefreshDueCredentialsUseCase,
       inject: [SHOPEE_CREDENTIAL_REPOSITORY, RefreshCredentialUseCase],

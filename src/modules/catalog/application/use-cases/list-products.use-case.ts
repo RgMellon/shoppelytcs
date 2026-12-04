@@ -1,0 +1,51 @@
+import {
+  offsetOf,
+  type Page,
+  type PageRequest,
+} from '../../../../common/pagination';
+import type {
+  CatalogRepository,
+  StatusFilter,
+} from '../../domain/catalog.repository';
+import { minPrice, totalStock } from '../../domain/product';
+import type { CatalogAccess } from '../catalog-access';
+
+export interface ListProductsInput extends PageRequest {
+  status?: StatusFilter;
+}
+
+export interface ProductOverview {
+  itemId: string;
+  name: string;
+  status: string;
+  minPrice: number | null;
+  totalStock: number;
+}
+
+export class ListProductsUseCase {
+  constructor(
+    private readonly catalog: CatalogRepository,
+    private readonly access: CatalogAccess,
+  ) {}
+
+  async execute(
+    userId: string,
+    { status, page, pageSize }: ListProductsInput,
+  ): Promise<Page<ProductOverview>> {
+    const owner = await this.access.ownerOf(userId);
+    if (!owner) return { items: [], page, pageSize, total: 0 };
+    const { products, total } = await this.catalog.findProducts(owner, {
+      status,
+      skip: offsetOf({ page, pageSize }),
+      take: pageSize,
+    });
+    const items = products.map((product) => ({
+      itemId: product.itemId,
+      name: product.name,
+      status: product.status,
+      minPrice: minPrice(product),
+      totalStock: totalStock(product),
+    }));
+    return { items, page, pageSize, total };
+  }
+}

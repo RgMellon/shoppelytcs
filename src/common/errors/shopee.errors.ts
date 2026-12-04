@@ -57,6 +57,14 @@ export class ShopeeRequestFailedError extends DomainError {
   }
 }
 
+export class ShopeeShopChangedError extends DomainError {
+  readonly code = 'shopee_shop_changed';
+
+  constructor() {
+    super('The connected shop changed during the operation');
+  }
+}
+
 export class ShopeeNotConnectedError extends DomainError {
   readonly code = 'shopee_not_connected';
 

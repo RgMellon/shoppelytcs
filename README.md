@@ -67,6 +67,22 @@ Enquanto não há frontend, a conexão é concluída à mão:
 
 Depois disso, `GET /auth/shopee/status` mostra a conexão e o token é renovado sozinho. `POST /auth/shopee/refresh` força a renovação.
 
+### Catálogo
+
+Com a loja conectada:
+
+| Rota | O que faz |
+| --- | --- |
+| `POST /catalog/sync` | Importa produtos e variações; responde o resumo quando termina (pode levar minutos) |
+| `GET /catalog/sync/status` | Última sincronização completa, resultado do último disparo e totais |
+| `GET /catalog/products?status=active\|inactive&page=&pageSize=` | Lista com preço mínimo e estoque total |
+| `GET /catalog/products/:itemId` | Variações com preço e estoque |
+| `GET /catalog/products/missing-costs` | Produtos com variação sem custo completo |
+| `GET /catalog/products/:itemId/costs` | Custos de todas as variações |
+| `GET` e `PUT /catalog/products/:itemId/variants/:modelId/cost` | Lê e grava o custo; o `PUT` substitui o custo inteiro. Produto sem variação usa `modelId` 0 |
+
+Campos do custo: `filamentCost`, `energyCost`, `packagingCost`, `failureReserve` (reais), `shopeeFeePct` (fração, `0.14` = 14%) e `notes`.
+
 ### Banco de dados
 
 O PostgreSQL local usa a porta `5435` no host. Usuário, senha e banco são `shopeelytics`.
