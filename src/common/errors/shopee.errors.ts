@@ -55,3 +55,19 @@ export class ShopeeRequestFailedError extends DomainError {
     super('Shopee did not complete the request');
   }
 }
+
+export class ShopeeNotConnectedError extends DomainError {
+  readonly code = 'shopee_not_connected';
+
+  constructor() {
+    super('Connect a Shopee shop first');
+  }
+}
+
+export class ShopeeReconnectRequiredError extends DomainError {
+  readonly code = 'shopee_reconnect_required';
+
+  constructor() {
+    super('The Shopee authorization expired; reconnect the shop');
+  }
+}

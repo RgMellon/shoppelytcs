@@ -26,6 +26,14 @@ export function connectionStatus(
   };
 }
 
+/** A marked shop keeps working while the access token it already has is valid. */
+export function needsReconnectToSync(
+  credential: ShopeeCredential,
+  now: Date,
+): boolean {
+  return !!credential.refreshFailedAt && credential.expiresAt <= now;
+}
+
 export function expiryFrom(now: Date, expiresInSeconds: number): Date {
   return new Date(now.getTime() + expiresInSeconds * 1000);
 }
