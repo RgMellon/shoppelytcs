@@ -121,7 +121,8 @@ model Order {
   id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId          String      @map("user_id") @db.Uuid
   user            User        @relation(fields: [userId], references: [id])
-  orderSn         String      @unique @map("order_sn") @db.VarChar(100)
+  shopId          BigInt      @map("shop_id")
+  orderSn         String      @map("order_sn") @db.VarChar(100)
   status          String      @db.VarChar(50)
   totalAmount     Decimal?    @map("total_amount") @db.Decimal(10, 2)
   buyerPaidAmount Decimal?    @map("buyer_paid_amount") @db.Decimal(10, 2)
@@ -131,41 +132,50 @@ model Order {
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz
   items           OrderItem[]
 
+  @@unique([userId, orderSn])
   @@index([userId, status], map: "idx_orders_user_status")
   @@index([createTime], map: "idx_orders_create_time")
   @@map("orders")
 }
 
 model OrderItem {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  orderId         String   @map("order_id") @db.Uuid
-  order           Order    @relation(fields: [orderId], references: [id])
-  itemId          BigInt   @map("item_id")
-  modelId         BigInt?  @map("model_id")
-  itemName        String?  @map("item_name")
-  modelName       String?  @map("model_name") @db.VarChar(255)
-  qty             Int
-  discountedPrice Decimal? @map("discounted_price") @db.Decimal(10, 2)
-  originalPrice   Decimal? @map("original_price") @db.Decimal(10, 2)
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId          String   @map("order_id") @db.Uuid
+  order            Order    @relation(fields: [orderId], references: [id])
+  itemId           BigInt   @map("item_id")
+  modelId          BigInt?  @map("model_id")
+  itemName         String?  @map("item_name")
+  modelName        String?  @map("model_name") @db.VarChar(255)
+  qty              Int
+  discountedPrice  Decimal? @map("discounted_price") @db.Decimal(10, 2)
+  originalPrice    Decimal? @map("original_price") @db.Decimal(10, 2)
+  promotionType    String?  @map("promotion_type") @db.VarChar(50)
+  promotionGroupId BigInt?  @map("promotion_group_id")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
 
+  @@index([orderId], map: "idx_order_items_order")
   @@index([itemId], map: "idx_order_items_item_id")
   @@index([modelId], map: "idx_order_items_model_id")
   @@map("order_items")
 }
 
 model OrderSyncLog {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String   @map("user_id") @db.Uuid
-  user        User     @relation(fields: [userId], references: [id])
-  syncedFrom  DateTime @map("synced_from") @db.Timestamptz
-  syncedTo    DateTime @map("synced_to") @db.Timestamptz
-  ordersFound Int      @default(0) @map("orders_found")
-  ordersSaved Int      @default(0) @map("orders_saved")
-  status      String?  @db.VarChar(50)
-  error       String?
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  user            User      @relation(fields: [userId], references: [id])
+  shopId          BigInt    @map("shop_id")
+  trigger         String    @db.VarChar(20)
+  syncedFrom      DateTime  @map("synced_from") @db.Timestamptz
+  syncedTo        DateTime  @map("synced_to") @db.Timestamptz
+  listingComplete Boolean   @default(false) @map("listing_complete")
+  ordersFound     Int       @default(0) @map("orders_found")
+  ordersSaved     Int       @default(0) @map("orders_saved")
+  status          String?   @db.VarChar(50)
+  errors          Json      @default("[]")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  finishedAt      DateTime? @map("finished_at") @db.Timestamptz
 
+  @@index([userId, shopId, createdAt], map: "idx_order_sync_logs_owner")
   @@map("order_sync_logs")
 }
 

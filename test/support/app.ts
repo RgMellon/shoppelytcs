@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../../src/app.module';
@@ -14,6 +15,12 @@ export async function createApp(): Promise<INestApplication<App>> {
   configureApp(app);
   await app.init();
   return app;
+}
+
+export function resetThrottle(app: INestApplication) {
+  app
+    .get<ThrottlerStorageService>(ThrottlerStorage, { strict: false })
+    .onApplicationShutdown();
 }
 
 export async function resetDatabase(app: INestApplication) {
