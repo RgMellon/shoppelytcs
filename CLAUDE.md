@@ -14,4 +14,6 @@ API em NestJS 11, TypeScript strict, Node 23.3.0 (`.nvmrc`), yarn.
 - Use cases não importam `@nestjs/common`
 - Um módulo não acessa repositório ou entidade de outro
 
-**Antes de criar ou alterar código em `src/`, use a skill `engineering`.**
+**Use a skill `engineering` somente quando a tarefa envolver estrutura ou arquitetura:** criar módulo, arquivo ou camada, mover código, mudar limites entre módulos ou tomar uma decisão técnica.
+
+Não use para mudanças dentro de arquivos que já estão no lugar certo, como corrigir lint, ajustar testes existentes, corrigir um bug ou fazer um refactor local.
