@@ -110,6 +110,45 @@ describe('Profitability of the shop (e2e)', () => {
     await world.get('', '/profitability/report').expect(401);
   });
 
+  it('does not ask to pause when the campaign status could not be re-read', async () => {
+    const { bearer } = await world.synced();
+    world.ads.campaigns[1].status = 'paused';
+    world.ads.error = (call) =>
+      call.path.endsWith('/get_product_level_campaign_setting_info') &&
+      call.query.campaign_id_list.split(',').includes('2')
+        ? 'error_param'
+        : null;
+    await world.syncAds(bearer);
+
+    const detail = await world.body<{
+      product: { diagnoses: { code: string }[] };
+    }>(bearer, '/profitability/products/200');
+
+    expect(detail).toMatchObject({ complete: false });
+    expect(detail.product.diagnoses.map((d) => d.code)).not.toContain(
+      'ads_not_converting',
+    );
+  });
+
+  it('is incomplete when a campaign of unknown product could not be read', async () => {
+    const { bearer } = await world.synced();
+    world.ads.campaigns.push({
+      id: 9,
+      itemId: 100,
+      days: { [adDay(2)]: { expense: 500 } },
+    });
+    world.ads.error = (call) =>
+      call.path.includes('/ads/') &&
+      call.query.campaign_id_list?.split(',').includes('9')
+        ? 'error_param'
+        : null;
+    await world.syncAds(bearer);
+
+    expect(
+      await world.body(bearer, '/profitability/products/100'),
+    ).toMatchObject({ complete: false, product: { complete: false } });
+  });
+
   it('rejects another period', async () => {
     const { bearer } = await world.connected();
 

@@ -75,13 +75,17 @@ export class ProfitabilityShop {
     const user = await this.connected();
     await this.post(user.bearer, '/catalog/sync', {});
     await this.post(user.bearer, '/orders/sync', { days: 90 });
-    await this.post(user.bearer, '/ads/sync', { days: 91 });
+    await this.syncAds(user.bearer);
     await request(this.app.getHttpServer())
       .put('/catalog/products/100/variants/11/cost')
       .set('Authorization', user.bearer)
       .send(COST_BODY)
       .expect(200);
     return user;
+  }
+
+  syncAds(bearer: string) {
+    return this.post(bearer, '/ads/sync', { days: 91 });
   }
 
   async rows() {

@@ -198,6 +198,14 @@ describe('diagnoses', () => {
       expect(codes(idle)).toEqual(['ads_over_margin']);
     });
 
+    it('does not ask to pause a campaign whose status was not re-read', () => {
+      const data = shop({
+        campaigns: [{ ...spending(15, 0, 0), hasUnreadSettings: true }],
+      });
+
+      expect(codes(data)).not.toContain('ads_not_converting');
+    });
+
     it('drops them when only the 30 days are incomplete', () => {
       const data = shop({ items: [], campaigns: [spending(10, 0, 0)] });
       data.ads.coveredDays.splice(20, 1);

@@ -266,6 +266,23 @@ describe('completeness', () => {
           campaign({ campaignId: '9', itemIds: [], hasUnknownItems: true }),
         ),
     ],
+    [
+      'the settings of its campaign were not read',
+      (d) => (d.ads.campaigns[0].hasUnreadSettings = true),
+    ],
+    [
+      'spend of unknown owner could not be read',
+      (d) =>
+        d.ads.campaigns.push(
+          campaign({
+            campaignId: '9',
+            itemIds: [],
+            days: [],
+            hasUnknownItems: true,
+            failedDays: [d.ads.coveredDays[3]],
+          }),
+        ),
+    ],
   ])('is false when %s', (_, change) => {
     expect(changed(change)).toBe(false);
   });

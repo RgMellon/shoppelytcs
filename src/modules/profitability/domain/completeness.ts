@@ -7,7 +7,9 @@ export function isShopRead({ sales, ads }: ShopData, window: DayRange) {
   const covered = new Set(ads.coveredDays);
   const spendWithoutOwner = ads.campaigns.some(
     (campaign) =>
-      campaign.hasUnknownItems && adTotals([campaign], window).expenseCents > 0,
+      campaign.hasUnknownItems &&
+      (adTotals([campaign], window).expenseCents > 0 ||
+        failedWithin(campaign, window)),
   );
   return (
     !!sales.coveredFrom &&
@@ -25,8 +27,9 @@ export function isProductComplete(
 ) {
   return (
     isShopRead(data, window) &&
-    !campaignsOf(data.ads.campaigns, itemId).some((campaign) =>
-      failedWithin(campaign, window),
+    !campaignsOf(data.ads.campaigns, itemId).some(
+      (campaign) =>
+        campaign.hasUnreadSettings || failedWithin(campaign, window),
     ) &&
     !soldWithin(data.sales.items, window).some(
       (item) => item.itemId === itemId && item.price === 0,

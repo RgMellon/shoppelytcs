@@ -102,7 +102,10 @@ Todo item vendido com preço 0 (combo ou brinde) fica fora de `units`, receita e
 - os dias do período estão cobertos em pedidos e em ads;
 - não há pedido com falha pendente;
 - nenhuma campanha dele tem falha pendente no período;
-- não há campanha com gasto cuja configuração nunca foi lida (o gasto pode ser de qualquer produto);
+- a configuração das campanhas dele (status e produto) foi lida no último sync que as pediu: sem
+  isso o status pode estar velho, e ninguém é mandado pausar o que já pode estar parado;
+- não há campanha de produto desconhecido (configuração nunca lida) com gasto no período, ou com
+  desempenho que falhou nele: o gasto pode ser de qualquer produto;
 - ele não tem item vendido a preço 0 no período.
 
 O `complete` da resposta (lista, resumo, alertas, relatório) também fica falso se qualquer produto
