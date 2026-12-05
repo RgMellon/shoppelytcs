@@ -6,6 +6,7 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { ReadSalesUseCase } from '../orders/application/use-cases/read-sales.use-case';
 import { OrdersModule } from '../orders/orders.module';
 import { GetProductProfitUseCase } from './application/use-cases/get-product-profit.use-case';
+import { ListProductProfitsUseCase } from './application/use-cases/list-product-profits.use-case';
 import { SHOP_DATA, type ShopDataReader } from './domain/shop-data';
 import { ModuleShopDataReader } from './infra/sources/module.shop-data.reader';
 import { ProfitabilityController } from './interface/profitability.controller';
@@ -27,6 +28,11 @@ import { ProfitabilityController } from './interface/profitability.controller';
       provide: GetProductProfitUseCase,
       inject: [SHOP_DATA],
       useFactory: (shop: ShopDataReader) => new GetProductProfitUseCase(shop),
+    },
+    {
+      provide: ListProductProfitsUseCase,
+      inject: [SHOP_DATA],
+      useFactory: (shop: ShopDataReader) => new ListProductProfitsUseCase(shop),
     },
   ],
 })
