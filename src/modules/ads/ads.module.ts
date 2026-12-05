@@ -6,6 +6,9 @@ import { ConnectedShopQuery } from '../shopee.connection/application/connected-s
 import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.gateway';
 import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
 import { AdAccess } from './application/ad-access';
+import { GetBalanceUseCase } from './application/use-cases/get-balance.use-case';
+import { ListCampaignsUseCase } from './application/use-cases/list-campaigns.use-case';
+import { SummarizeAdsUseCase } from './application/use-cases/summarize-ads.use-case';
 import { GetCampaignPerformanceUseCase } from './application/use-cases/get-campaign-performance.use-case';
 import { ListSyncLogsUseCase } from './application/use-cases/list-sync-logs.use-case';
 import { SyncAdsUseCase } from './application/use-cases/sync-ads.use-case';
@@ -46,6 +49,23 @@ import { AdsController } from './interface/ads.controller';
       inject: [AD_REPOSITORY, AdAccess],
       useFactory: (ads: AdRepository, access: AdAccess) =>
         new ListSyncLogsUseCase(ads, access),
+    },
+    {
+      provide: ListCampaignsUseCase,
+      inject: [AD_REPOSITORY, AdAccess],
+      useFactory: (ads: AdRepository, access: AdAccess) =>
+        new ListCampaignsUseCase(ads, access),
+    },
+    {
+      provide: SummarizeAdsUseCase,
+      inject: [AD_REPOSITORY, AdAccess],
+      useFactory: (ads: AdRepository, access: AdAccess) =>
+        new SummarizeAdsUseCase(ads, access),
+    },
+    {
+      provide: GetBalanceUseCase,
+      inject: [AD_SOURCE],
+      useFactory: (source: AdSource) => new GetBalanceUseCase(source),
     },
     {
       provide: GetCampaignPerformanceUseCase,

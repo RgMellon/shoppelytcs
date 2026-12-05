@@ -9,6 +9,11 @@ export interface CampaignPage {
   hasNextPage: boolean;
 }
 
+export interface Balance {
+  balance: number;
+  measuredAt: Date;
+}
+
 export interface AdSession {
   shopId: bigint;
   listPage(offset: number): Promise<CampaignPage>;
@@ -17,6 +22,7 @@ export interface AdSession {
     campaignIds: string[],
     window: DayWindow,
   ): Promise<Map<string, DraftDay[]>>;
+  balance(): Promise<Balance>;
 }
 
 export interface AdSource {

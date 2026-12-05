@@ -1,3 +1,4 @@
+import { ShopeeRequestFailedError } from '../../../../common/errors/shopee.errors';
 import type { Pacer } from '../../../../common/shopee/pacer';
 import {
   flag,
@@ -44,6 +45,7 @@ export class ShopeeAdApi implements AdSource {
       settings: (campaignIds) => this.settings(session, campaignIds),
       performance: (campaignIds, window) =>
         this.performance(session, campaignIds, window),
+      balance: () => this.balance(session),
     };
   }
 
@@ -97,6 +99,16 @@ export class ShopeeAdApi implements AdSource {
       performance.set(id, [...(performance.get(id) ?? []), ...rows]);
     }
     return performance;
+  }
+
+  private async balance(session: ShopSession) {
+    const response = await this.get(session, 'get_total_balance', {});
+    const balance = optionalNumber(response.total_balance);
+    const measuredAt = time(response.data_timestamp);
+    if (balance === null || !measuredAt) {
+      throw new ShopeeRequestFailedError('unexpected_response');
+    }
+    return { balance, measuredAt };
   }
 
   private get(

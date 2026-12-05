@@ -1,5 +1,6 @@
 import type { GetCampaignPerformanceUseCase } from '../../application/use-cases/get-campaign-performance.use-case';
 import { CampaignDto } from './campaign.dto';
+import { freshnessDto } from './freshness.dto';
 
 type Performance = Awaited<
   ReturnType<GetCampaignPerformanceUseCase['execute']>
@@ -10,6 +11,9 @@ export interface PerformanceDto {
   period: string;
   from: string;
   to: string;
+  complete: boolean;
+  lastSyncedAt: string | null;
+  failedCampaigns: number;
   days: PerformanceDto.Day[];
 }
 
@@ -44,6 +48,7 @@ export namespace PerformanceDto {
   }: Performance): PerformanceDto {
     return {
       ...rest,
+      ...freshnessDto(rest),
       campaign: CampaignDto.from(campaign),
       days: days.map(toDay),
     };

@@ -121,6 +121,35 @@ export class AdPrismaRepository implements AdRepository {
     return row && toCampaign(row);
   }
 
+  async findCampaigns({ userId, shopId }: AdOwner, status?: string) {
+    const rows = await this.prisma.adCampaign.findMany({
+      where: { userId, shopId, campaignStatus: status },
+    });
+    return rows.map(toCampaign);
+  }
+
+  async findAllDays({ userId, shopId }: AdOwner, { from, to }: DayWindow) {
+    const rows = await this.prisma.adDailyPerformance.findMany({
+      where: {
+        campaign: { userId, shopId },
+        date: { gte: toDate(from), lte: toDate(to) },
+      },
+      include: { campaign: { select: { campaignId: true } } },
+    });
+    return rows.map((row) => ({
+      campaignId: row.campaign.campaignId.toString(),
+      ...toMetrics(row),
+    }));
+  }
+
+  async finishedLogs({ userId, shopId }: AdOwner) {
+    const rows = await this.prisma.adSyncLog.findMany({
+      where: { userId, shopId, finishedAt: { not: null } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toLog);
+  }
+
   async findDays(
     { userId, shopId }: AdOwner,
     campaignId: string,

@@ -10,7 +10,13 @@ import {
 } from '@nestjs/common';
 import { CurrentUserId } from '../../../common/auth/current-user.decorator';
 import { PaginationDto } from '../../../common/http/pagination.dto';
+import { UserThrottlerGuard } from '../../shopee.connection/interface/user-throttler.guard';
 import { ShopeeAuthGuard } from '../../shopee.connection/interface/shopee-auth.guard';
+import { GetBalanceUseCase } from '../application/use-cases/get-balance.use-case';
+import { ListCampaignsUseCase } from '../application/use-cases/list-campaigns.use-case';
+import { SummarizeAdsUseCase } from '../application/use-cases/summarize-ads.use-case';
+import { campaignsDto, ListCampaignsDto } from './dto/campaigns.dto';
+import { summaryDto } from './dto/summary.dto';
 import { GetCampaignPerformanceUseCase } from '../application/use-cases/get-campaign-performance.use-case';
 import { ListSyncLogsUseCase } from '../application/use-cases/list-sync-logs.use-case';
 import { SyncAdsUseCase } from '../application/use-cases/sync-ads.use-case';
@@ -26,6 +32,9 @@ export class AdsController {
     private readonly syncAds: SyncAdsUseCase,
     private readonly getPerformance: GetCampaignPerformanceUseCase,
     private readonly listSyncLogs: ListSyncLogsUseCase,
+    private readonly listCampaigns: ListCampaignsUseCase,
+    private readonly summarizeAds: SummarizeAdsUseCase,
+    private readonly getBalance: GetBalanceUseCase,
   ) {}
 
   @UseGuards(ShopeeAuthGuard)
@@ -45,6 +54,29 @@ export class AdsController {
   ) {
     const page = await this.listSyncLogs.execute(userId, query);
     return { ...page, items: page.items.map((log) => SyncLogDto.from(log)) };
+  }
+
+  @Get('campaigns')
+  async campaigns(
+    @CurrentUserId() userId: string,
+    @Query() query: ListCampaignsDto,
+  ) {
+    return campaignsDto(await this.listCampaigns.execute(userId, query));
+  }
+
+  @Get('summary')
+  async summary(
+    @CurrentUserId() userId: string,
+    @Query() query: PeriodQueryDto,
+  ) {
+    return summaryDto(await this.summarizeAds.execute(userId, query.period));
+  }
+
+  @UseGuards(UserThrottlerGuard, ShopeeAuthGuard)
+  @Get('balance')
+  async balance(@CurrentUserId() userId: string) {
+    const { balance, measuredAt } = await this.getBalance.execute(userId);
+    return { balance, measuredAt: measuredAt.toISOString() };
   }
 
   @Get('campaigns/:campaignId/performance')

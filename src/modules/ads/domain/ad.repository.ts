@@ -6,6 +6,7 @@ import type {
 } from './campaign';
 import type { DayWindow } from './day-window';
 import type { DailyMetrics } from './performance';
+import type { CampaignDay } from './ranking';
 import type { NewSyncLog, SyncLog, SyncResult } from './sync-log';
 
 export const AD_REPOSITORY = Symbol('AD_REPOSITORY');
@@ -34,6 +35,9 @@ export interface AdRepository {
     days: DailyMetrics[],
   ): Promise<void>;
   findCampaign(owner: AdOwner, campaignId: string): Promise<Campaign | null>;
+  findCampaigns(owner: AdOwner, status?: string): Promise<Campaign[]>;
+  findAllDays(owner: AdOwner, window: DayWindow): Promise<CampaignDay[]>;
+  finishedLogs(owner: AdOwner): Promise<SyncLog[]>;
   findDays(
     owner: AdOwner,
     campaignId: string,
