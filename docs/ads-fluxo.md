@@ -252,3 +252,31 @@ Nos alertas, uma campanha cuja configuração não pôde ser lida também deixa 
 fala só das métricas.
 
 Não há alerta de orçamento, ACOS, conversão ou custo por clique.
+
+## No radar
+
+Pontos conhecidos que ficaram como estão, por decisão, e podem ser revistos.
+
+### A lista pode mostrar status vazio ou antigo
+
+Configuração (nome, status, produto, orçamento, datas) e desempenho são pedidos separados à Shopee.
+Se o desempenho vem e a configuração de uma campanha não, a lista mostra números certos com o status
+anterior, ou sem status e sem nome se a campanha é nova.
+
+```mermaid
+flowchart TD
+    A[Sync] --> B{Configuração veio?}
+    B -- sim --> C[Status atualizado]
+    B -- "não: sem resposta após as repetições, recusada ou campanha fora da resposta*" --> D[Fica o status anterior, ou nenhum]
+    D --> E["Lista: complete true; filtro status=ongoing pode deixar a campanha de fora"]
+    D --> F["Alertas: complete false"]
+    D --> G["Log: partial, com a campanha"]
+    D --> H[O próximo sync que conseguir a configuração corrige]
+```
+
+- **Exemplo:** campanha pausada é reativada e o sync seguinte não consegue a configuração. Ela aparece
+  como pausada, já com o gasto novo.
+- **Não afeta** gasto, pedidos, vendas nem o histórico.
+- **Não observado:** em 04/12/2026 a configuração veio para as 66 campanhas da loja.
+- **Decisão (05/12/2026):** deixar assim.
+- **Se passar a incomodar:** marcar na lista a campanha afetada, por exemplo com `statusOutdated: true`.
