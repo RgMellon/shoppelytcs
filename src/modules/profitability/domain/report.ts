@@ -1,4 +1,24 @@
 export const LEGEND = {
+  legend: 'Explicação de cada campo deste relatório',
+  limitations: 'O que a conta não sabe ou estima',
+  summary: 'Resumo da loja inteira no período',
+  products:
+    'No topo do relatório, a lista de produtos; dentro de summary, a quantidade de produtos por estado',
+  total: 'Quantidade total de produtos',
+  healthy: 'Quantidade de produtos com margem de 20% ou mais',
+  warning: 'Quantidade de produtos com margem de 0% a menos de 20%',
+  loss: 'Quantidade de produtos com prejuízo',
+  no_data: 'Quantidade de produtos sem custo para calcular',
+  no_sales: 'Quantidade de produtos sem venda e sem gasto em ads',
+  itemId: 'Identificador do produto na Shopee',
+  name: 'Nome do produto ou da variação; null quando desconhecido',
+  variants: 'Variações do produto, cada uma com as próprias contas, sem ads',
+  modelId:
+    'Identificador da variação na Shopee; 0 é a variação única de produto sem variações',
+  code: 'Identificador fixo do diagnóstico',
+  diagnosis: 'O problema ou a oportunidade, em texto',
+  recommendation: 'O que fazer a respeito',
+  severity: 'critical (agir agora), warning (atenção) ou info (oportunidade)',
   period:
     'Período analisado: 7d, 30d ou 90d, em dias fechados de São Paulo terminando ontem',
   from: 'Primeiro dia analisado (AAAA-MM-DD)',

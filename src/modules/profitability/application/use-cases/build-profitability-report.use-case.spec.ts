@@ -63,27 +63,8 @@ describe('profitability report', () => {
 
   it('explains every field it uses', async () => {
     const built = await report();
-    const counted = ['total', 'healthy', 'warning', 'loss', 'no_data'];
-    const nested = [
-      ...counted,
-      'no_sales',
-      'code',
-      'diagnosis',
-      'recommendation',
-      'severity',
-      'itemId',
-      'name',
-      'modelId',
-      'variants',
-      'products',
-      'summary',
-      'legend',
-      'limitations',
-    ];
-    const { legend, ...rest } = built;
-
-    const unexplained = keysOf(rest).filter(
-      (key) => !(key in legend) && !nested.includes(key),
+    const unexplained = keysOf({ ...built, legend: undefined }).filter(
+      (key) => !(key in built.legend),
     );
 
     expect(unexplained).toEqual([]);
