@@ -10,10 +10,10 @@ export class Pacer {
     private readonly now: () => number = () => performance.now(),
   ) {}
 
-  async wait(): Promise<void> {
+  async wait(gapMs: number = this.intervalMs): Promise<void> {
     const now = this.now();
     const slot = Math.max(now, this.nextSlot);
-    this.nextSlot = slot + this.intervalMs;
+    this.nextSlot = slot + gapMs;
     if (slot > now) await this.pause(Math.ceil(slot - now) + 1);
   }
 }

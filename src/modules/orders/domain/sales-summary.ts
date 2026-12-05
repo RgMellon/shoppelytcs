@@ -1,5 +1,5 @@
 import type { Order, OrderItem } from './order';
-import { startOfDaysAgo } from './sao-paulo-calendar';
+import { startOfDaysAgo } from '../../../common/calendar/sao-paulo-calendar';
 import type { TimeWindow } from './sync-window';
 
 export const SALE_STATUSES = [

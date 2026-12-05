@@ -1,4 +1,5 @@
-import { DAY_MS, lastDays, splitWindows } from './sync-window';
+import { DAY_MS } from '../../../common/calendar/sao-paulo-calendar';
+import { lastDays, splitWindows } from './sync-window';
 
 const now = new Date('2026-12-04T15:00:00Z');
 

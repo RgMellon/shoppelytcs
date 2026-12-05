@@ -1,9 +1,10 @@
+import { DAY_MS } from '../../../common/calendar/sao-paulo-calendar';
+
 export interface TimeWindow {
   from: Date;
   to: Date;
 }
 
-export const DAY_MS = 86_400_000;
 const MAX_WINDOW_MS = 15 * DAY_MS;
 
 export function splitWindows({ from, to }: TimeWindow): TimeWindow[] {

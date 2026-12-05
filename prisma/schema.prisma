@@ -183,57 +183,67 @@ model AdCampaign {
   id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId           String               @map("user_id") @db.Uuid
   user             User                 @relation(fields: [userId], references: [id])
-  campaignId       BigInt               @unique @map("campaign_id")
+  shopId           BigInt               @map("shop_id")
+  campaignId       BigInt               @map("campaign_id")
   adName           String?              @map("ad_name")
   adType           String?              @map("ad_type") @db.VarChar(50)
   placement        String?              @db.VarChar(50)
   campaignStatus   String?              @map("campaign_status") @db.VarChar(50)
+  itemIds          BigInt[]             @default([]) @map("item_ids")
+  isListed         Boolean              @default(true) @map("is_listed")
+  unlistedAt       DateTime?            @map("unlisted_at") @db.Timestamptz
+  budget           Decimal?             @db.Decimal(12, 2)
+  startsAt         DateTime?            @map("starts_at") @db.Timestamptz
+  endsAt           DateTime?            @map("ends_at") @db.Timestamptz
   syncedAt         DateTime?            @map("synced_at") @db.Timestamptz
   createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   dailyPerformance AdDailyPerformance[]
 
+  @@unique([userId, campaignId])
   @@index([userId], map: "idx_ad_campaigns_user")
   @@map("ad_campaigns")
 }
 
 model AdDailyPerformance {
-  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  campaignId  BigInt     @map("campaign_id")
-  campaign    AdCampaign @relation(fields: [campaignId], references: [campaignId])
-  date        DateTime   @db.Date
-  impression  Int        @default(0)
-  clicks      Int        @default(0)
-  ctr         Decimal?   @db.Decimal(8, 6)
-  expense     Decimal    @default(0) @db.Decimal(10, 2)
-  directOrder Int        @default(0) @map("direct_order")
-  broadOrder  Int        @default(0) @map("broad_order")
-  directGmv   Decimal    @default(0) @map("direct_gmv") @db.Decimal(10, 2)
-  broadGmv    Decimal    @default(0) @map("broad_gmv") @db.Decimal(10, 2)
-  directRoas  Decimal?   @map("direct_roas") @db.Decimal(8, 4)
-  broadRoas   Decimal?   @map("broad_roas") @db.Decimal(8, 4)
-  directAcos  Decimal?   @map("direct_acos") @db.Decimal(8, 4)
-  broadAcos   Decimal?   @map("broad_acos") @db.Decimal(8, 4)
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  adCampaignId String     @map("ad_campaign_id") @db.Uuid
+  campaign     AdCampaign @relation(fields: [adCampaignId], references: [id])
+  date         DateTime   @db.Date
+  impression   Int        @default(0)
+  clicks       Int        @default(0)
+  expense      Decimal    @default(0) @db.Decimal(12, 2)
+  directOrder  Int        @default(0) @map("direct_order")
+  broadOrder   Int        @default(0) @map("broad_order")
+  directItems  Int        @default(0) @map("direct_items")
+  broadItems   Int        @default(0) @map("broad_items")
+  directGmv    Decimal    @default(0) @map("direct_gmv") @db.Decimal(12, 2)
+  broadGmv     Decimal    @default(0) @map("broad_gmv") @db.Decimal(12, 2)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
 
-  @@unique([campaignId, date])
-  @@index([campaignId, date], map: "idx_ad_performance_campaign_date")
+  @@unique([adCampaignId, date])
   @@map("ad_daily_performance")
 }
 
 model AdSyncLog {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId          String   @map("user_id") @db.Uuid
-  user            User     @relation(fields: [userId], references: [id])
-  syncedFrom      DateTime @map("synced_from") @db.Date
-  syncedTo        DateTime @map("synced_to") @db.Date
-  campaignsFound  Int      @default(0) @map("campaigns_found")
-  campaignsSynced Int      @default(0) @map("campaigns_synced")
-  campaignsFailed Int      @default(0) @map("campaigns_failed")
-  status          String?  @db.VarChar(50)
-  error           String?
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  user            User      @relation(fields: [userId], references: [id])
+  shopId          BigInt    @map("shop_id")
+  trigger         String    @db.VarChar(20)
+  syncedFrom      DateTime  @map("synced_from") @db.Date
+  syncedTo        DateTime  @map("synced_to") @db.Date
+  listingComplete Boolean   @default(false) @map("listing_complete")
+  campaignIds     BigInt[]  @default([]) @map("campaign_ids")
+  campaignsFound  Int       @default(0) @map("campaigns_found")
+  campaignsSynced Int       @default(0) @map("campaigns_synced")
+  campaignsFailed Int       @default(0) @map("campaigns_failed")
+  status          String?   @db.VarChar(50)
+  errors          Json      @default("[]")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  finishedAt      DateTime? @map("finished_at") @db.Timestamptz
 
+  @@index([userId, shopId, createdAt], map: "idx_ad_sync_logs_owner")
   @@map("ad_sync_logs")
 }
 
