@@ -253,45 +253,57 @@ item_list[]:
 
 > Permissão necessária no app: **Ads**
 
+> Observado na loja em 2026-12-04, só com leituras. Substitui o que a POC concluiu antes.
+
 ### `GET /api/v2/ads/get_product_level_campaign_id_list`
 Lista IDs de campanhas de produto.
 
 Parâmetros:
 ```
-page_size=100          # máx 100
-page_number=1          # começa em 1 (não em 0)
-campaign_status=       # ongoing | paused | ended | scheduled (opcional)
+offset=0
+limit=5000             # padrão e máximo 5000
 ```
 
-Retorna: `{ campaign_list: [{ campaign_id, ad_type }], has_next_page }`
+Retorna: `{ response: { campaign_list: [{ campaign_id, ad_type }], has_next_page } }`
 
-> ⚠️ `ad_type` — a documentação descreve inteiros (1=CPC, 2=GMV Max Auto, 3=GMV Max ROAS).
-> A **API BR retorna a string `"manual"` para todas as campanhas** testadas (66 campanhas validadas).
-> Ignorar o mapeamento numérico da documentação.
+> ⚠️ `page_size`, `page_number` e `campaign_status` são **ignorados**: não há filtro por status.
+> A API BR retorna `ad_type` como a string `"manual"` nas campanhas testadas.
+
+### `GET /api/v2/ads/get_product_level_campaign_setting_info`
+Status, nome e produto de cada campanha.
+
+Parâmetros:
+```
+campaign_id_list=1,2,3   # máx 100
+info_type_list=1         # sem este parâmetro a chamada falha
+```
+
+Retorna por campanha `common_info`: `campaign_status`, `ad_name`, `ad_type`, `campaign_placement`,
+`item_id_list`, `campaign_budget`, `campaign_duration { start_time, end_time }` (`end_time` 0 = sem fim).
 
 ### `GET /api/v2/ads/get_product_campaign_daily_performance`
 Performance diária de campanhas de produto (inclui GMV Max).
 
 Parâmetros:
 ```
-campaign_id_list=<id>          # ⚠️ aceita EXATAMENTE 1 campaign_id por chamada
-start_date=DD-MM-YYYY          # ⚠️ formato DD-MM-YYYY (não YYYY-MM-DD)
-end_date=DD-MM-YYYY            # máx 30 dias de diferença
+campaign_id_list=1,2,3   # máx 100
+start_date=DD-MM-YYYY
+end_date=DD-MM-YYYY      # máx 30 dias contando as duas pontas; fim até hoje; início até ~6 meses
 ```
 
-Retorna: `{ campaign_list: [{ campaign_id, ad_type, campaign_placement, ad_name, metrics_list[] }] }`
+Retorna: `{ response: { campaign_list: [{ campaign_id, ad_type, campaign_placement, ad_name, metrics_list[] }] } }`
 
-`metrics_list[]` por dia:
+`metrics_list[]`, uma linha por dia, com zeros quando não houve atividade:
 ```
 date, impression, clicks, ctr, expense,
-direct_order, direct_gmv, direct_roi,   # roi = ROAS
-broad_order, broad_gmv, broad_roi,
-direct_cir, broad_cir,                  # cir = ACOS (cost-income ratio)
-cr, cpc, cpdc                           # cpdc = custo por conversão direta
+direct_order, direct_order_amount, direct_gmv, direct_roi,   # roi = ROAS
+broad_order, broad_order_amount, broad_gmv, broad_roi,
+direct_cir, broad_cir,        # cir = ACOS (gasto / GMV)
+direct_cr, cr,                # conversão (pedidos / cliques)
+cpdc, cpc                     # gasto por pedido direto e broad; cpc NÃO é custo por clique
 ```
 
-> ⚠️ **1 campaign_id por chamada** — não aceita lista mesmo que a documentação sugira.
-> ⚠️ **Janela máxima: 30 dias** por chamada — dividir para períodos maiores.
+> ⚠️ Um id inválido ou repetido faz a chamada inteira falhar.
 > Rate limit: ~5 req/s → delay de **200ms** entre chamadas + retry com backoff (1s → 3s → 9s) em rate limit errors.
 > Erros de rate limit: `ads_error_rate_limit`, `error_auth`, `too_many_requests`.
 
@@ -309,7 +321,7 @@ end_date=DD-MM-YYYY    # máx 30 dias
 ### `GET /api/v2/ads/get_total_balance`
 Saldo de créditos de ads. Sem parâmetros adicionais.
 
-Retorna: `{ balance: <float>, frozen_balance: <float> }`
+Retorna: `{ response: { total_balance: <float>, data_timestamp: <unix> } }`
 
 ---
 
@@ -317,7 +329,6 @@ Retorna: `{ balance: <float>, frozen_balance: <float> }`
 
 | Endpoint | Motivo |
 |---|---|
-| `GET /api/v2/ads/get_product_level_campaign_setting_info` | Retorna erro em todos os formatos testados (GET array, GET JSON string, POST JSON body) — inutilizável |
 | `GET /api/v2/finance/get_escrow_detail` | Requer permissão `finance` separada não incluída no app — retornaria `seller_net_amount` real |
 | Desempenho por palavra-chave | Endpoint não existe na API v2 BR — retorna 404 |
 
@@ -330,7 +341,7 @@ Retorna: `{ balance: <float>, frozen_balance: <float> }`
 | `ShopeeAuthService` | `shop/auth_partner`, `auth/token/get`, `auth/access_token/get`, `shop/get_shop_info` |
 | `ShopeeProductApiService` | `product/get_item_list`, `product/get_item_base_info`, `product/get_model_list` |
 | `ShopeeOrderApiService` | `order/get_order_list`, `order/get_order_detail` |
-| `AdSyncService` | `ads/get_product_level_campaign_id_list`, `ads/get_product_campaign_daily_performance` |
+| `AdSyncService` | `ads/get_product_level_campaign_id_list`, `ads/get_product_level_campaign_setting_info`, `ads/get_product_campaign_daily_performance` |
 | `AdQueryService` | `ads/get_total_balance` |
 
 ---
@@ -343,7 +354,7 @@ Retorna: `{ balance: <float>, frozen_balance: <float> }`
 | Janela ads | Máx **30 dias** por chamada — dividir automaticamente |
 | Chunk order detail | Máx **50** `order_sn` por chamada |
 | Chunk item detail | Máx **50** `item_id` por chamada |
-| Campaign performance | **1** `campaign_id` por chamada |
+| Campaign performance | Máx **100** `campaign_id` por chamada |
 | Rate limit orders | 10 req/s → delay **120ms** |
 | Rate limit ads | ~5 req/s → delay **200ms** + retry backoff 1s/3s/9s |
 | Formato de data (ads) | **DD-MM-YYYY** — não YYYY-MM-DD |
