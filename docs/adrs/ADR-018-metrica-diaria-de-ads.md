@@ -14,4 +14,4 @@ período; gravar as razões da Shopee.
 
 ## Consequências
 Quem consultar o banco direto precisa calcular as razões. Fórmulas em
-[ads-fluxo.md](../ads-fluxo.md#métricas).
+[ads-fluxo.md](../fluxos/ads-fluxo.md#métricas).

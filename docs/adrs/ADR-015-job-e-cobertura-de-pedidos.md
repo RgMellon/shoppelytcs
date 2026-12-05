@@ -52,4 +52,4 @@ manual para 90 dias; recuperar na subida da API.
 - A recuperação vai até o fim de ontem: mudança de hoje em pedido anterior aos `days` pedidos entra
   no próximo job.
 
-Detalhes e limites em [orders-fluxo.md](../orders-fluxo.md#fiquei-dias-sem-usar-perco-dados).
+Detalhes e limites em [orders-fluxo.md](../fluxos/orders-fluxo.md#fiquei-dias-sem-usar-perco-dados).
