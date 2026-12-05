@@ -1,3 +1,5 @@
+import { corsOrigins } from './cors';
+
 const REQUIRED = [
   'SHOPEE_PARTNER_ID',
   'SHOPEE_PARTNER_KEY',
@@ -31,5 +33,6 @@ export function validateEnv(
   for (const name of REQUIRED) {
     if (!read(name)) throw new Error(`${name} must be set`);
   }
+  corsOrigins(env.CORS_ORIGINS);
   return env;
 }

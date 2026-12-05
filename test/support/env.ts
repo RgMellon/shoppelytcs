@@ -10,4 +10,5 @@ Object.assign(process.env, {
   SHOPEE_REDIRECT_URL: 'http://localhost:3001/callback',
   SHOPEE_API_BASE_URL: 'http://127.0.0.1:4599',
   TRUST_PROXY: '',
+  CORS_ORIGINS: 'http://localhost:8080/',
 });

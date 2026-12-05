@@ -28,6 +28,12 @@ describe('validateEnv', () => {
     },
   );
 
+  it('rejects an invalid CORS origin', () => {
+    expect(() => validateEnv({ ...valid, CORS_ORIGINS: '*' })).toThrow(
+      'CORS_ORIGINS',
+    );
+  });
+
   it('rejects equal secrets', () => {
     expect(() =>
       validateEnv({ ...valid, SHOPEE_STATE_SECRET: valid.JWT_SECRET }),
