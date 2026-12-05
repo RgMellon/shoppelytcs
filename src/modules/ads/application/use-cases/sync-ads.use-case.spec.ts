@@ -26,6 +26,7 @@ function run(answers: (string | null)[]) {
     },
   };
   const ads = {
+    finishedLogs: () => Promise.resolve([]),
     startLog: () => Promise.resolve({ id: 'log', startedAt: now }),
     saveListed: () => Promise.resolve(),
     markUnlisted: () => Promise.resolve(),

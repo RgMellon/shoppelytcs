@@ -4,13 +4,15 @@ import { SyncGuard } from '../../../../common/sync/sync-guard';
 import type { AdRepository } from '../../domain/ad.repository';
 import type { AdSession, AdSource } from '../../domain/ad.source';
 import { callFailure, type CallFailure } from '../../domain/call-failure';
+import { jobWindow, manualWindow } from '../../domain/catch-up';
 import type { AdOwner, Campaign, ListedCampaign } from '../../domain/campaign';
-import { lastDays, splitDays, type DayWindow } from '../../domain/day-window';
+import { splitDays, type DayWindow } from '../../domain/day-window';
 import { readWindow } from '../../domain/performance';
 import { daysAtRisk, isStillRequested } from '../../domain/removed-campaign';
 import {
   syncStatus,
   type SyncError,
+  type SyncLog,
   type SyncTrigger,
 } from '../../domain/sync-log';
 
@@ -19,7 +21,7 @@ const CONSECUTIVE_FAILURE_LIMIT = 5;
 
 interface Plan {
   trigger: SyncTrigger;
-  window: DayWindow;
+  window: (finished: SyncLog[]) => DayWindow;
 }
 
 interface Walk {
@@ -56,17 +58,54 @@ export class SyncAdsUseCase {
       const session = await this.source.open(userId);
       return this.sync(userId, session, {
         trigger: 'manual',
-        window: lastDays(days, this.now()),
+        window: (finished) => manualWindow(finished, days, this.now()),
       });
     });
   }
 
+  scheduled(account: AdOwner) {
+    const plan: Plan = {
+      trigger: 'scheduled',
+      window: (finished) => jobWindow(finished, this.now()),
+    };
+    return this.guard.run(account.userId, async () => {
+      let session: AdSession;
+      try {
+        session = await this.source.open(account.userId);
+      } catch (error) {
+        await this.recordRefusal(account, plan, error);
+        throw error;
+      }
+      return this.sync(account.userId, session, plan);
+    });
+  }
+
+  private async recordRefusal(owner: AdOwner, plan: Plan, error: unknown) {
+    const window = plan.window(await this.ads.finishedLogs(owner));
+    const log = await this.start(owner, plan.trigger, window);
+    await this.ads.finishLog(log.id, {
+      status: 'failed',
+      listingComplete: false,
+      campaignIds: [],
+      campaignsFound: 0,
+      campaignsSynced: 0,
+      campaignsFailed: 0,
+      errors: [failure(errorCode(error))],
+      finishedAt: this.now(),
+    });
+  }
+
+  private start(owner: AdOwner, trigger: SyncTrigger, window: DayWindow) {
+    return this.ads.startLog(owner, { trigger, window, startedAt: this.now() });
+  }
+
   private async sync(userId: string, session: AdSession, plan: Plan) {
     const owner = { userId, shopId: session.shopId };
+    const window = plan.window(await this.ads.finishedLogs(owner));
     const walk: Walk = {
       session,
       owner,
-      windows: splitDays(plan.window),
+      windows: splitDays(window),
       found: [],
       removed: [],
       settled: new Set(),
@@ -76,11 +115,7 @@ export class SyncAdsUseCase {
       failuresInARow: 0,
       cut: false,
     };
-    const log = await this.ads.startLog(owner, {
-      trigger: plan.trigger,
-      window: plan.window,
-      startedAt: this.now(),
-    });
+    const log = await this.start(owner, plan.trigger, window);
     try {
       const campaigns = await this.list(walk);
       await this.remember(walk, campaigns, log.startedAt);
