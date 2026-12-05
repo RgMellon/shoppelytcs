@@ -67,6 +67,20 @@ describe('Profitability list (e2e)', () => {
     expect(ids(await list(bearer, '?status=loss'))).toEqual([]);
   });
 
+  it('explains each product', async () => {
+    const { bearer } = await world.synced();
+
+    expect(await list(bearer)).toMatchObject({
+      items: [
+        { itemId: '100', diagnoses: [] },
+        {
+          itemId: '200',
+          diagnoses: [{ code: 'stale_stock' }, { code: 'missing_cost' }],
+        },
+      ],
+    });
+  });
+
   it.each(['status=broken', 'status=', 'period=1d', 'pageSize=101'])(
     'rejects %s',
     async (query) => {

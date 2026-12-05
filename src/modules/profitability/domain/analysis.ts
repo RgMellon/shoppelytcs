@@ -1,5 +1,6 @@
 import { adTotals, campaignsOf, ownerItemOf } from './ad-attribution';
 import { isProductComplete, isShopComplete } from './completeness';
+import { diagnose, type Diagnosis } from './diagnosis';
 import { closedDays, PERIOD_DAYS, type Period } from './period';
 import { productProfit, type ProductProfit } from './profit';
 import { soldWithin, variantSales } from './sales';
@@ -9,6 +10,7 @@ const FIXED_WINDOW_DAYS = 30;
 
 export interface ProductAnalysis extends ProductProfit {
   complete: boolean;
+  diagnoses: Diagnosis[];
 }
 
 export function dataWindow(period: Period, now: Date) {
@@ -25,7 +27,7 @@ export function analyze(data: ShopData, period: Period, now: Date) {
   );
   for (const itemId of moved) listed.add(itemId);
   const products = [...listed].map((itemId) =>
-    analyzeProduct(data, itemId, window),
+    analyzeProduct(data, itemId, window, now),
   );
   return {
     window,
@@ -46,7 +48,7 @@ export function findProduct(
     movedItems(data, window).has(itemId);
   return {
     window,
-    product: known ? analyzeProduct(data, itemId, window) : null,
+    product: known ? analyzeProduct(data, itemId, window, now) : null,
   };
 }
 
@@ -54,6 +56,7 @@ function analyzeProduct(
   data: ShopData,
   itemId: string,
   window: DayRange,
+  now: Date,
 ): ProductAnalysis {
   const product = data.catalog.products.find((p) => p.itemId === itemId);
   const sold = soldWithin(data.sales.items, window).filter(
@@ -66,7 +69,18 @@ function analyzeProduct(
     variantSales(product, sold),
     adTotals(campaignsOf(data.ads.campaigns, itemId), window),
   );
-  return { ...profit, complete: isProductComplete(data, itemId, window) };
+  const complete = isProductComplete(data, itemId, window);
+  const diagnoses = diagnose({
+    profit,
+    product,
+    data,
+    window,
+    now,
+    isReliable:
+      complete &&
+      isProductComplete(data, itemId, closedDays(FIXED_WINDOW_DAYS, now)),
+  });
+  return { ...profit, complete, diagnoses };
 }
 
 function movedItems(data: ShopData, window: DayRange) {
