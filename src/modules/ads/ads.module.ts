@@ -6,6 +6,7 @@ import { ConnectedShopQuery } from '../shopee.connection/application/connected-s
 import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.gateway';
 import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
 import { AdAccess } from './application/ad-access';
+import { GetAlertsUseCase } from './application/use-cases/get-alerts.use-case';
 import { GetBalanceUseCase } from './application/use-cases/get-balance.use-case';
 import { ListCampaignsUseCase } from './application/use-cases/list-campaigns.use-case';
 import { SummarizeAdsUseCase } from './application/use-cases/summarize-ads.use-case';
@@ -79,6 +80,12 @@ import { AdsController } from './interface/ads.controller';
       provide: GetBalanceUseCase,
       inject: [AD_SOURCE],
       useFactory: (source: AdSource) => new GetBalanceUseCase(source),
+    },
+    {
+      provide: GetAlertsUseCase,
+      inject: [AD_REPOSITORY, AdAccess, AD_SOURCE],
+      useFactory: (ads: AdRepository, access: AdAccess, source: AdSource) =>
+        new GetAlertsUseCase(ads, access, source),
     },
     {
       provide: GetCampaignPerformanceUseCase,

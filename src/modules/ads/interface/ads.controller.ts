@@ -12,6 +12,8 @@ import { CurrentUserId } from '../../../common/auth/current-user.decorator';
 import { PaginationDto } from '../../../common/http/pagination.dto';
 import { UserThrottlerGuard } from '../../shopee.connection/interface/user-throttler.guard';
 import { ShopeeAuthGuard } from '../../shopee.connection/interface/shopee-auth.guard';
+import { GetAlertsUseCase } from '../application/use-cases/get-alerts.use-case';
+import { freshnessDto } from './dto/freshness.dto';
 import { GetBalanceUseCase } from '../application/use-cases/get-balance.use-case';
 import { ListCampaignsUseCase } from '../application/use-cases/list-campaigns.use-case';
 import { SummarizeAdsUseCase } from '../application/use-cases/summarize-ads.use-case';
@@ -35,6 +37,7 @@ export class AdsController {
     private readonly listCampaigns: ListCampaignsUseCase,
     private readonly summarizeAds: SummarizeAdsUseCase,
     private readonly getBalance: GetBalanceUseCase,
+    private readonly getAlerts: GetAlertsUseCase,
   ) {}
 
   @UseGuards(ShopeeAuthGuard)
@@ -77,6 +80,13 @@ export class AdsController {
   async balance(@CurrentUserId() userId: string) {
     const { balance, measuredAt } = await this.getBalance.execute(userId);
     return { balance, measuredAt: measuredAt.toISOString() };
+  }
+
+  @UseGuards(UserThrottlerGuard)
+  @Get('alerts')
+  async alerts(@CurrentUserId() userId: string) {
+    const alerts = await this.getAlerts.execute(userId);
+    return { ...alerts, ...freshnessDto(alerts) };
   }
 
   @Get('campaigns/:campaignId/performance')
