@@ -323,6 +323,29 @@ describe('Ads resync and partial failures (e2e)', () => {
     ).toMatchObject({ total: 0, items: [] });
   });
 
+  it.each([
+    ['the listing', LISTING],
+    ['the settings', SETTINGS],
+    ['the performance', PERFORMANCE],
+  ])(
+    'stops at once when a renewed token is still refused on %s',
+    async (_, path) => {
+      const { bearer } = await client.connected();
+      ads.error = (call) =>
+        call.path === path ? 'invalid_acceess_token' : null;
+
+      const reply = await client.sync(bearer, { days: 90 }).expect(502);
+
+      expect(reply.body).toMatchObject({ code: 'shopee_request_failed' });
+      expect(calls(path)).toHaveLength(2);
+      expect(calls('/api/v2/auth/access_token/get')).toHaveLength(1);
+      const log = await prisma().adSyncLog.findFirstOrThrow();
+      expect(log).toMatchObject({ status: 'failed', listingComplete: false });
+      expect(log.finishedAt).not.toBeNull();
+      expect(log.errors).toMatchObject([{ code: 'invalid_acceess_token' }]);
+    },
+  );
+
   it('keeps the stored end date when a duration comes without one', async () => {
     const { bearer } = await client.connected();
     const lasting = (duration: object) => {

@@ -3,7 +3,11 @@ import { ShopeeRequestFailedError } from '../../../../common/errors/shopee.error
 import { SyncGuard } from '../../../../common/sync/sync-guard';
 import type { AdRepository } from '../../domain/ad.repository';
 import type { AdSession, AdSource } from '../../domain/ad.source';
-import { callFailure, type CallFailure } from '../../domain/call-failure';
+import {
+  callFailure,
+  isRejectedToken,
+  type CallFailure,
+} from '../../domain/call-failure';
 import { jobWindow, manualWindow } from '../../domain/catch-up';
 import { daysReadOf } from '../../domain/coverage';
 import type { AdOwner, Campaign, ListedCampaign } from '../../domain/campaign';
@@ -131,7 +135,12 @@ export class SyncAdsUseCase {
     } catch (error) {
       walk.errors.push(failure(errorCode(error)));
       const finished = await this.finish(log.id, walk, false);
-      if (error instanceof ShopeeRequestFailedError) return finished;
+      if (
+        error instanceof ShopeeRequestFailedError &&
+        !isRejectedToken(error.shopeeError)
+      ) {
+        return finished;
+      }
       throw error;
     }
     return this.finish(log.id, walk, !walk.cut);
@@ -271,7 +280,12 @@ export class SyncAdsUseCase {
     try {
       value = await reading.read(ids);
     } catch (error) {
-      if (!(error instanceof ShopeeRequestFailedError)) throw error;
+      if (
+        !(error instanceof ShopeeRequestFailedError) ||
+        isRejectedToken(error.shopeeError)
+      ) {
+        throw error;
+      }
       const kind = callFailure(error.shopeeError);
       walk.failuresInARow = kind === 'unanswered' ? walk.failuresInARow + 1 : 0;
       walk.cut = walk.failuresInARow === CONSECUTIVE_FAILURE_LIMIT;

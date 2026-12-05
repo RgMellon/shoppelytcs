@@ -122,6 +122,8 @@ flowchart TD
 - Sem resposta ou com limite excedido, a chamada é repetida após 1 s, 3 s e 9 s. Cinco falhas seguidas
   encerram o sync.
 - Nada é apagado. Só um dia recebido inteiro substitui o gravado.
+- Se a Shopee continuar recusando o token depois de renovado, o sync para na hora e responde 502, sem
+  dividir lotes.
 - Um sync por usuário de cada vez. Se a loja da conta mudar ou a conexão cair, o sync para.
 
 ```mermaid
