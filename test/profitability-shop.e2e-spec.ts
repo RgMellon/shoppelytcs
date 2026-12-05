@@ -87,6 +87,29 @@ describe('Profitability of the shop (e2e)', () => {
     await world.get('', '/profitability/alerts').expect(401);
   });
 
+  it('exports the whole report as JSON', async () => {
+    const { bearer } = await world.synced();
+
+    const report = await world.body<{ products: unknown[] }>(
+      bearer,
+      '/profitability/report?format=json',
+    );
+
+    expect(report).toMatchObject({
+      period: '30d',
+      complete: true,
+      summary: { profitKnown: 200 },
+      products: [
+        { itemId: '100', variants: [{ modelId: '11' }], diagnoses: [] },
+        { itemId: '200', missingCosts: [{ modelId: '21' }] },
+      ],
+    });
+    expect(report).toHaveProperty('generatedAt');
+    expect(report).toHaveProperty('legend.profitKnown');
+    await world.get(bearer, '/profitability/report?format=csv').expect(400);
+    await world.get('', '/profitability/report').expect(401);
+  });
+
   it('rejects another period', async () => {
     const { bearer } = await world.connected();
 

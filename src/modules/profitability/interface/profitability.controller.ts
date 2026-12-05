@@ -9,6 +9,8 @@ import {
 } from './dto/list-profitability.dto';
 import { SummarizeProfitabilityUseCase } from '../application/use-cases/summarize-profitability.use-case';
 import { ListProfitabilityAlertsUseCase } from '../application/use-cases/list-profitability-alerts.use-case';
+import { BuildProfitabilityReportUseCase } from '../application/use-cases/build-profitability-report.use-case';
+import { ReportQueryDto } from './dto/report-query.dto';
 import { PeriodQueryDto } from './dto/period-query.dto';
 
 @Controller('profitability')
@@ -18,6 +20,7 @@ export class ProfitabilityController {
     private readonly listProductProfits: ListProductProfitsUseCase,
     private readonly summarizeProfitability: SummarizeProfitabilityUseCase,
     private readonly listAlerts: ListProfitabilityAlertsUseCase,
+    private readonly buildReport: BuildProfitabilityReportUseCase,
   ) {}
 
   @Get('summary')
@@ -28,6 +31,11 @@ export class ProfitabilityController {
   @Get('alerts')
   alerts(@CurrentUserId() userId: string, @Query() query: PagedPeriodQueryDto) {
     return this.listAlerts.execute(userId, query);
+  }
+
+  @Get('report')
+  report(@CurrentUserId() userId: string, @Query() query: ReportQueryDto) {
+    return this.buildReport.execute(userId, query.period);
   }
 
   @Get('products')

@@ -3,7 +3,7 @@ import { dataWindow, findProduct } from '../../domain/analysis';
 import type { Period } from '../../domain/period';
 import type { ShopDataReader } from '../../domain/shop-data';
 import { header } from '../header';
-import { withoutVariants } from '../views';
+import { splitVariants } from '../views';
 
 export class GetProductProfitUseCase {
   constructor(
@@ -18,8 +18,7 @@ export class GetProductProfitUseCase {
     if (!product) throw new ProductNotFoundError();
     return {
       ...header(period, window, data, product.complete),
-      product: withoutVariants(product),
-      variants: product.variants,
+      ...splitVariants(product),
     };
   }
 }

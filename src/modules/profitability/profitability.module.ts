@@ -9,6 +9,7 @@ import { GetProductProfitUseCase } from './application/use-cases/get-product-pro
 import { ListProductProfitsUseCase } from './application/use-cases/list-product-profits.use-case';
 import { SummarizeProfitabilityUseCase } from './application/use-cases/summarize-profitability.use-case';
 import { ListProfitabilityAlertsUseCase } from './application/use-cases/list-profitability-alerts.use-case';
+import { BuildProfitabilityReportUseCase } from './application/use-cases/build-profitability-report.use-case';
 import { SHOP_DATA, type ShopDataReader } from './domain/shop-data';
 import { ModuleShopDataReader } from './infra/sources/module.shop-data.reader';
 import { ProfitabilityController } from './interface/profitability.controller';
@@ -47,6 +48,12 @@ import { ProfitabilityController } from './interface/profitability.controller';
       inject: [SHOP_DATA],
       useFactory: (shop: ShopDataReader) =>
         new ListProfitabilityAlertsUseCase(shop),
+    },
+    {
+      provide: BuildProfitabilityReportUseCase,
+      inject: [SHOP_DATA],
+      useFactory: (shop: ShopDataReader) =>
+        new BuildProfitabilityReportUseCase(shop),
     },
   ],
 })
