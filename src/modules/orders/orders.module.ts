@@ -21,6 +21,7 @@ import { OrderPrismaRepository } from './infra/persistence/order.prisma.reposito
 import { DailySyncScheduler } from './infra/scheduling/daily-sync.scheduler';
 import { ShopeeOrderApi } from './infra/shopee/shopee.order-api';
 import { OrdersController } from './interface/orders.controller';
+import { ReadSalesUseCase } from './application/use-cases/read-sales.use-case';
 
 @Module({
   imports: [ShopeeConnectionModule, PacerModule],
@@ -85,6 +86,13 @@ import { OrdersController } from './interface/orders.controller';
       useFactory: (orders: OrderRepository, access: OrderAccess) =>
         new GetOrderUseCase(orders, access),
     },
+    {
+      provide: ReadSalesUseCase,
+      inject: [ORDER_REPOSITORY, OrderAccess],
+      useFactory: (orders: OrderRepository, access: OrderAccess) =>
+        new ReadSalesUseCase(orders, access),
+    },
   ],
+  exports: [ReadSalesUseCase],
 })
 export class OrdersModule {}

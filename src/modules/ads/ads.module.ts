@@ -20,6 +20,7 @@ import { AD_SOURCE, type AdSource } from './domain/ad.source';
 import { AdPrismaRepository } from './infra/persistence/ad.prisma.repository';
 import { ShopeeAdApi } from './infra/shopee/shopee.ad-api';
 import { AdsController } from './interface/ads.controller';
+import { ReadAdSpendUseCase } from './application/use-cases/read-ad-spend.use-case';
 
 @Module({
   imports: [ShopeeConnectionModule, PacerModule],
@@ -93,6 +94,13 @@ import { AdsController } from './interface/ads.controller';
       useFactory: (ads: AdRepository, access: AdAccess) =>
         new GetCampaignPerformanceUseCase(ads, access),
     },
+    {
+      provide: ReadAdSpendUseCase,
+      inject: [AD_REPOSITORY, AdAccess],
+      useFactory: (ads: AdRepository, access: AdAccess) =>
+        new ReadAdSpendUseCase(ads, access),
+    },
   ],
+  exports: [ReadAdSpendUseCase],
 })
 export class AdsModule {}

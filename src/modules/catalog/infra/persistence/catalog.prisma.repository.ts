@@ -84,6 +84,14 @@ export class CatalogPrismaRepository implements CatalogRepository {
     return rows.map(toProduct);
   }
 
+  async listProducts({ userId, shopId }: CatalogOwner) {
+    const rows = await this.prisma.product.findMany({
+      where: { userId, shopId },
+      include: WITH_VARIANTS,
+    });
+    return rows.map(toProduct);
+  }
+
   async saveCost(
     { userId, shopId }: CatalogOwner,
     itemId: string,

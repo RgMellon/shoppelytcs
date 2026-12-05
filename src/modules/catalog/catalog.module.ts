@@ -22,6 +22,7 @@ import { CATALOG_SOURCE, type CatalogSource } from './domain/catalog.source';
 import { CatalogPrismaRepository } from './infra/persistence/catalog.prisma.repository';
 import { ShopeeCatalogApi } from './infra/shopee/shopee.catalog-api';
 import { CatalogController } from './interface/catalog.controller';
+import { ReadCatalogUseCase } from './application/use-cases/read-catalog.use-case';
 
 @Module({
   imports: [ShopeeConnectionModule, PacerModule],
@@ -92,6 +93,13 @@ import { CatalogController } from './interface/catalog.controller';
       useFactory: (catalog: CatalogRepository, access: CatalogAccess) =>
         new GetProductUseCase(catalog, access),
     },
+    {
+      provide: ReadCatalogUseCase,
+      inject: [CATALOG_REPOSITORY, CatalogAccess],
+      useFactory: (catalog: CatalogRepository, access: CatalogAccess) =>
+        new ReadCatalogUseCase(catalog, access),
+    },
   ],
+  exports: [ReadCatalogUseCase],
 })
 export class CatalogModule {}

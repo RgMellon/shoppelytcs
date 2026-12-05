@@ -20,6 +20,7 @@ export interface ProductQuery {
 
 export interface CatalogRepository {
   listActiveProducts(owner: CatalogOwner): Promise<Product[]>;
+  listProducts(owner: CatalogOwner): Promise<Product[]>;
   saveCost(
     owner: CatalogOwner,
     itemId: string,

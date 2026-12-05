@@ -26,6 +26,10 @@ export class FakeCatalogRepository implements CatalogRepository {
     );
   }
 
+  listProducts() {
+    return Promise.resolve([...this.products.values()]);
+  }
+
   saveCost(
     _: CatalogOwner,
     itemId: string,
