@@ -8,6 +8,7 @@ import { AdsModule } from './modules/ads/ads.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { ProfitabilityModule } from './modules/profitability/profitability.module';
 import { ShopeeConnectionModule } from './modules/shopee.connection/shopee-connection.module';
 
 @Module({
@@ -21,6 +22,7 @@ import { ShopeeConnectionModule } from './modules/shopee.connection/shopee-conne
     CatalogModule,
     OrdersModule,
     AdsModule,
+    ProfitabilityModule,
   ],
 })
 export class AppModule {}

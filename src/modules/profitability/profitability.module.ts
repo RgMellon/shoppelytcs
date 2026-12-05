@@ -1,0 +1,33 @@
+import { Module } from '@nestjs/common';
+import { AdsModule } from '../ads/ads.module';
+import { ReadAdSpendUseCase } from '../ads/application/use-cases/read-ad-spend.use-case';
+import { ReadCatalogUseCase } from '../catalog/application/use-cases/read-catalog.use-case';
+import { CatalogModule } from '../catalog/catalog.module';
+import { ReadSalesUseCase } from '../orders/application/use-cases/read-sales.use-case';
+import { OrdersModule } from '../orders/orders.module';
+import { GetProductProfitUseCase } from './application/use-cases/get-product-profit.use-case';
+import { SHOP_DATA, type ShopDataReader } from './domain/shop-data';
+import { ModuleShopDataReader } from './infra/sources/module.shop-data.reader';
+import { ProfitabilityController } from './interface/profitability.controller';
+
+@Module({
+  imports: [CatalogModule, OrdersModule, AdsModule],
+  controllers: [ProfitabilityController],
+  providers: [
+    {
+      provide: SHOP_DATA,
+      inject: [ReadCatalogUseCase, ReadSalesUseCase, ReadAdSpendUseCase],
+      useFactory: (
+        catalog: ReadCatalogUseCase,
+        sales: ReadSalesUseCase,
+        ads: ReadAdSpendUseCase,
+      ) => new ModuleShopDataReader(catalog, sales, ads),
+    },
+    {
+      provide: GetProductProfitUseCase,
+      inject: [SHOP_DATA],
+      useFactory: (shop: ShopDataReader) => new GetProductProfitUseCase(shop),
+    },
+  ],
+})
+export class ProfitabilityModule {}
