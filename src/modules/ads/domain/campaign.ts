@@ -13,6 +13,11 @@ export interface CampaignDuration {
   endsAt: Date | null;
 }
 
+export interface ReportedDuration {
+  startsAt: Date | null;
+  endsAt: Date | null | undefined;
+}
+
 export interface CampaignSettings {
   campaignId: string;
   name: string | null;
@@ -21,7 +26,7 @@ export interface CampaignSettings {
   status: string | null;
   itemIds: string[] | null;
   budget: number | null;
-  duration: CampaignDuration | null;
+  duration: ReportedDuration | null;
 }
 
 export interface Campaign extends CampaignDuration {

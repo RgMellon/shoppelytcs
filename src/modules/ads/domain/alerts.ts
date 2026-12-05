@@ -1,6 +1,13 @@
 import { addDays, dayOf } from '../../../common/calendar/sao-paulo-calendar';
 import type { Campaign } from './campaign';
-import { coveredDays, failedWithin, pendingFailures } from './coverage';
+import {
+  coveredDays,
+  failedWithin,
+  freshness,
+  pendingFailures,
+  unreadSettings,
+  type Freshness,
+} from './coverage';
 import { daysIn, type DayWindow } from './day-window';
 import { totalsOf } from './metrics';
 import { compareIds, rankBySpend, type CampaignDay } from './ranking';
@@ -41,6 +48,25 @@ export function closedDays(count: number, now: Date): DayWindow {
 
 export function alertsWindow(now: Date) {
   return closedDays(ROAS_DAYS, now);
+}
+
+export function alertsFreshness(
+  campaigns: Campaign[],
+  logs: SyncLog[],
+  now: Date,
+): Freshness {
+  const window = alertsWindow(now);
+  const base = freshness(logs, window, now);
+  const unread = unreadSettings(logs);
+  const unchecked = campaigns.filter(
+    (campaign) => campaign.isListed && unread.has(campaign.campaignId),
+  );
+  if (!unchecked.length) return base;
+  const failed = new Set([
+    ...failedWithin(pendingFailures(logs), window),
+    ...unchecked.map((campaign) => campaign.campaignId),
+  ]);
+  return { ...base, complete: false, failedCampaigns: failed.size };
 }
 
 export function campaignAlerts(

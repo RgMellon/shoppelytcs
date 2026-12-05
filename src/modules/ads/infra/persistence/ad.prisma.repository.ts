@@ -85,7 +85,7 @@ export class AdPrismaRepository implements AdRepository {
           : undefined,
         budget: settings.budget ?? undefined,
         startsAt: settings.duration?.startsAt ?? undefined,
-        endsAt: settings.duration ? settings.duration.endsAt : undefined,
+        endsAt: settings.duration?.endsAt,
       },
     });
   }

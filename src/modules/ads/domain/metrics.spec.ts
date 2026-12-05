@@ -58,6 +58,13 @@ describe('health metrics', () => {
     expect(result.ctr).toBe(0.001);
   });
 
+  it('rounds half a cent up', () => {
+    const result = health(day({ expense: 2.01, clicks: 2, directOrders: 2 }));
+
+    expect(result.costPerClick).toBe(1.01);
+    expect(result.direct.costPerOrder).toBe(1.01);
+  });
+
   it('adds money without floating point error', () => {
     const cents = day({ expense: 0.1 });
 

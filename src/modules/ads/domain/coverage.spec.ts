@@ -1,4 +1,9 @@
-import { freshness, pendingFailures } from './coverage';
+import {
+  daysReadOf,
+  freshness,
+  pendingFailures,
+  unreadSettings,
+} from './coverage';
 import type { SyncError, SyncLog } from './sync-log';
 
 const now = new Date('2026-12-10T15:00:00Z');
@@ -124,11 +129,44 @@ describe('pendingFailures', () => {
     expect(pending(failed, cut)).toHaveLength(7);
   });
 
-  it('stays whole when Shopee refuses a removed campaign', () => {
+  it('keeps only the refused days when the same sync read the others', () => {
     const removed = log('01', '09', '10T12:00:00', {
       errors: [failure('08', '09', 'campaign_removed')],
     });
 
-    expect(pending(failed, removed)).toHaveLength(9);
+    expect(pending(failed, removed)).toEqual(['2026-12-08', '2026-12-09']);
+  });
+});
+
+describe('daysReadOf', () => {
+  it('counts the ended days a sync asked this campaign and got', () => {
+    const first = log('01', '03', '04T12:00:00', {
+      errors: [failure('02', '02')],
+    });
+    const other = log('05', '06', '07T12:00:00', { campaignIds: ['901'] });
+
+    expect([...daysReadOf([first, other], '900')]).toEqual([
+      '2026-12-01',
+      '2026-12-03',
+    ]);
+  });
+});
+
+describe('unreadSettings', () => {
+  const refused: SyncError = {
+    campaignId: '900',
+    from: null,
+    to: null,
+    code: 'error_param',
+  };
+
+  it('holds a campaign until a later sync reads its settings', () => {
+    const failed = log('01', '07', '08T12:00:00', { errors: [refused] });
+    const cut = log('01', '07', '09T12:00:00', { listingComplete: false });
+
+    expect([...unreadSettings([failed, cut])]).toEqual(['900']);
+    expect([
+      ...unreadSettings([failed, log('01', '07', '10T12:00:00')]),
+    ]).toEqual([]);
   });
 });

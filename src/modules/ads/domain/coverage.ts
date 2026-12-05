@@ -42,6 +42,37 @@ export function pendingFailures(logs: SyncLog[]): PendingFailures {
   return pending;
 }
 
+export function daysReadOf(logs: SyncLog[], campaignId: string): Set<string> {
+  const read = new Set<string>();
+  for (const log of logs) {
+    if (!log.listingComplete || !log.campaignIds.includes(campaignId)) continue;
+    const startedOn = dayOf(log.startedAt);
+    for (const day of daysIn({ from: log.syncedFrom, to: log.syncedTo })) {
+      if (day < startedOn) read.add(day);
+    }
+  }
+  for (const day of pendingFailures(logs).get(campaignId) ?? []) {
+    read.delete(day);
+  }
+  return read;
+}
+
+export function unreadSettings(logs: SyncLog[]): Set<string> {
+  const unread = new Set<string>();
+  for (const log of logs) {
+    const failed = new Set(
+      log.errors.flatMap((error) =>
+        error.campaignId && !error.from ? [error.campaignId] : [],
+      ),
+    );
+    if (log.listingComplete) {
+      for (const campaignId of log.campaignIds) unread.delete(campaignId);
+    }
+    for (const campaignId of failed) unread.add(campaignId);
+  }
+  return unread;
+}
+
 export function failedWithin(
   pending: PendingFailures,
   window: DayWindow,
@@ -102,13 +133,7 @@ function wasReadToday(logs: SyncLog[], today: string) {
 }
 
 function forgetReread(pending: PendingFailures, log: SyncLog) {
-  const refused = new Set(
-    log.errors
-      .filter((error) => error.code === 'campaign_removed')
-      .map((error) => error.campaignId),
-  );
   for (const campaignId of log.campaignIds) {
-    if (refused.has(campaignId)) continue;
     const days = pending.get(campaignId);
     if (!days) continue;
     for (const day of days) {

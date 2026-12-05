@@ -323,6 +323,98 @@ describe('Ads resync and partial failures (e2e)', () => {
     ).toMatchObject({ total: 0, items: [] });
   });
 
+  it('keeps the stored end date when a duration comes without one', async () => {
+    const { bearer } = await client.connected();
+    const lasting = (duration: object) => {
+      shopee.answer = (call) => {
+        const answer = ads.answer(call);
+        if (call.path === SETTINGS) {
+          const response = answer.body.response as {
+            campaign_list: { common_info: Record<string, unknown> }[];
+          };
+          response.campaign_list[0].common_info.campaign_duration = duration;
+        }
+        return answer;
+      };
+    };
+    lasting({ start_time: 1_771_297_200, end_time: 1_800_000_000 });
+    await sync(bearer);
+    lasting({});
+
+    await sync(bearer);
+
+    expect((await performance(bearer)).campaign.endsAt).toBe(
+      new Date(1_800_000_000_000).toISOString(),
+    );
+  });
+
+  it('does not call the alerts checked while settings cannot be read', async () => {
+    const { bearer } = await client.connected();
+    ads.error = (call) => (call.path === SETTINGS ? 'error_param' : null);
+    await sync(bearer, { days: 40 });
+
+    const alerts = await client.body<object>(client.get(bearer, '/ads/alerts'));
+
+    expect(alerts).toMatchObject({ complete: false, failedCampaigns: 2 });
+  });
+
+  it.each([
+    ['a failure that was pending', true],
+    ['days nobody had read', false],
+  ])('keeps %s when a removed campaign is refused', async (_, failedBefore) => {
+    const { bearer } = await client.connected();
+    unpaced();
+    const old = (call: { path: string; query: Record<string, string> }) =>
+      call.path === PERFORMANCE &&
+      call.query.campaign_id_list.split(',').includes('901') &&
+      call.query.end_date.split('-').reverse().join('-') < adDay(29);
+    if (failedBefore) {
+      ads.error = (call) => (old(call) ? 'error_param' : null);
+      await sync(bearer, { days: 90 });
+      ads.error = () => null;
+    } else {
+      await sync(bearer, { days: 1 });
+    }
+    shopee.answer = (call) => {
+      if (call.path === LISTING) return onlyFirstListed();
+      return old(call) ? { body: { error: 'error_param' } } : ads.answer(call);
+    };
+
+    await sync(bearer, { days: 90 });
+
+    const result = await client.body<PerformanceDto>(
+      client.get(bearer, '/ads/campaigns/901/performance?period=90d'),
+    );
+    expect(result).toMatchObject({ complete: false, failedCampaigns: 1 });
+  });
+
+  it('does not flag days a removed campaign had already been read', async () => {
+    const { bearer, userId } = await client.connected();
+    await sync(bearer);
+    await prisma().adSyncLog.updateMany({
+      where: { userId },
+      data: { createdAt: new Date(Date.now() + DAY_MS) },
+    });
+    shopee.answer = (call) => {
+      if (call.path === LISTING) return onlyFirstListed();
+      return call.path === PERFORMANCE && call.query.campaign_id_list === '901'
+        ? { body: { error: 'error_param' } }
+        : ads.answer(call);
+    };
+
+    const log = await sync(bearer);
+
+    expect(log.errors).toEqual([]);
+  });
+
+  function onlyFirstListed() {
+    const response = {
+      campaign_list: [{ campaign_id: 900, ad_type: 'manual' }],
+      has_next_page: false,
+    };
+    return { body: { error: '', response } };
+  }
+
   async function until(condition: () => boolean) {
     while (!condition()) await new Promise((done) => setTimeout(done, 10));
   }

@@ -147,7 +147,10 @@ function toSettings(campaign: Payload): CampaignSettings[] {
       budget: budget !== null && budget >= 0 && budget < 1e10 ? budget : null,
       duration: duration && {
         startsAt: time(duration.start_time),
-        endsAt: time(duration.end_time),
+        endsAt:
+          optionalNumber(duration.end_time) === null
+            ? undefined
+            : time(duration.end_time),
       },
     },
   ];

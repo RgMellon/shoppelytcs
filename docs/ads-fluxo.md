@@ -44,20 +44,20 @@ do período.
 Exemplo da tabela: um dia com 1.211 impressões, 31 cliques, R$ 6,01 de gasto, 1 pedido direto e
 R$ 20,90 de venda direta.
 
-| Métrica | Campo | Pergunta que responde | Conta | Exemplo | Vem vazia (`null`) quando |
-| --- | --- | --- | --- | --- | --- |
-| Gasto | `expense` | Quanto o anúncio custou? | soma | R$ 6,01 | nunca |
-| Impressões | `impressions` | Quantas vezes apareceu? | soma | 1.211 | nunca |
-| Cliques | `clicks` | Quantas visitas trouxe? | soma | 31 | nunca |
-| CTR | `ctr` | O anúncio chama clique? | cliques ÷ impressões | 0,0256 (2,56%) | sem impressão |
-| Custo por clique | `costPerClick` | Quanto custa cada visita? | gasto ÷ cliques | R$ 0,19 | sem clique |
-| Pedidos | `directOrders` | Quantos pedidos vieram? | soma | 1 | nunca |
-| Itens | `directItems` | Quantas unidades? | soma | 1 | nunca |
-| GMV | `directGmv` | Quanto vendeu? | soma | R$ 20,90 | nunca |
-| ROAS | `directRoas` | Quanto volta por real gasto? | GMV ÷ gasto | 3,4775 | sem gasto |
-| ACOS | `directAcos` | Quanto da venda foi para o anúncio? | gasto ÷ GMV | 0,2876 (28,8%) | sem venda |
-| Taxa de conversão | `directConversionRate` | Quem clica compra? | pedidos ÷ cliques | 0,0323 (3,2%) | sem clique |
-| Custo por pedido | `directCostPerOrder` | Quanto custa cada pedido? | gasto ÷ pedidos | R$ 6,01 | sem pedido |
+| Métrica | Campo | Pergunta que responde | Conta | Exemplo | Vem vazia (`null`) quando | Onde aparece |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gasto | `expense` | Quanto o anúncio custou? | soma | R$ 6,01 | nunca | lista, resumo e dia a dia |
+| Impressões | `impressions` | Quantas vezes apareceu? | soma | 1.211 | nunca | lista, resumo e dia a dia |
+| Cliques | `clicks` | Quantas visitas trouxe? | soma | 31 | nunca | lista, resumo e dia a dia |
+| CTR | `ctr` | O anúncio chama clique? | cliques ÷ impressões | 0,0256 (2,56%) | sem impressão | lista, resumo e dia a dia |
+| Custo por clique | `costPerClick` | Quanto custa cada visita? | gasto ÷ cliques | R$ 0,19 | sem clique | lista, resumo e dia a dia |
+| Pedidos | `directOrders` | Quantos pedidos vieram? | soma | 1 | nunca | direto: lista, resumo e dia a dia; broad: só dia a dia |
+| Itens | `directItems` | Quantas unidades? | soma | 1 | nunca | só dia a dia (direto e broad) |
+| GMV | `directGmv` | Quanto vendeu? | soma | R$ 20,90 | nunca | direto: lista, resumo e dia a dia; broad: só dia a dia |
+| ROAS | `directRoas` | Quanto volta por real gasto? | GMV ÷ gasto | 3,4775 | sem gasto | direto: lista, resumo e dia a dia; broad: só dia a dia |
+| ACOS | `directAcos` | Quanto da venda foi para o anúncio? | gasto ÷ GMV | 0,2876 (28,8%) | sem venda | direto: lista, resumo e dia a dia; broad: só dia a dia |
+| Taxa de conversão | `directConversionRate` | Quem clica compra? | pedidos ÷ cliques | 0,0323 (3,2%) | sem clique | direto: lista, resumo e dia a dia; broad: só dia a dia |
+| Custo por pedido | `directCostPerOrder` | Quanto custa cada pedido? | gasto ÷ pedidos | R$ 6,01 | sem pedido | direto: lista, resumo e dia a dia; broad: só dia a dia |
 
 Razões vêm como fração com 4 casas; custos, em reais com 2 casas. Vazio não é zero: "gastou e não
 vendeu" tem ACOS vazio, não ACOS zero.
@@ -66,7 +66,7 @@ vendeu" tem ACOS vazio, não ACOS zero.
 
 | | Prefixo | Onde aparece |
 | --- | --- | --- |
-| Direto | `direct` | lista, resumo e desempenho diário |
+| Direto | `direct` | lista, resumo e desempenho diário (itens só no diário) |
 | Broad | `broad` | só no desempenho diário |
 
 Na Shopee, a venda direta é a do produto anunciado e a broad inclui outros produtos da loja comprados
@@ -192,7 +192,9 @@ flowchart TD
     C -- não --> D[Não é mais pedida]
     C -- sim --> E[Desempenho pedido em chamada separada]
     E -- respondeu --> F[Dias gravados]
-    E -- recusou* --> G[Falha campaign_removed: período incompleto]
+    E -- recusou* --> G{Há dia não lido até ela sumir?}
+    G -- sim --> H[Falha campaign_removed nesses dias: período incompleto]
+    G -- não --> I[Nada fica pendente]
 ```
 
 Uma campanha criada e apagada entre dois syncs nunca aparece.
@@ -242,5 +244,9 @@ flowchart TD
 ```
 
 **Lista vazia só significa "tudo bem" com `complete` e `balanceChecked` verdadeiros.**
+
+Nos alertas, uma campanha cuja configuração não pôde ser lida também deixa `complete` falso e entra em
+`failedCampaigns`, porque o status dela pode estar velho ou vazio. Na lista e no resumo, `complete`
+fala só das métricas.
 
 Não há alerta de orçamento, ACOS, conversão ou custo por clique.

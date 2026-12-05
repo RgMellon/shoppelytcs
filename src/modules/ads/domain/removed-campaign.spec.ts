@@ -16,12 +16,20 @@ describe('a campaign that left the listing', () => {
     );
   });
 
-  it('puts at risk only the days from its last listing until it was gone', () => {
+  it('puts at risk the days nobody read, up to the day it was gone', () => {
+    const window = { from: '2026-12-01', to: '2026-12-11' };
+
+    expect(daysAtRisk(campaign, window)).toEqual([
+      { from: '2026-12-01', to: '2026-12-05' },
+    ]);
     expect(
-      daysAtRisk(campaign, { from: '2026-11-27', to: '2026-12-11' }),
-    ).toEqual({ from: '2026-12-04', to: '2026-12-05' });
+      daysAtRisk(campaign, window, new Set(['2026-12-02', '2026-12-03'])),
+    ).toEqual([
+      { from: '2026-12-01', to: '2026-12-01' },
+      { from: '2026-12-04', to: '2026-12-05' },
+    ]);
     expect(
       daysAtRisk(campaign, { from: '2026-12-06', to: '2026-12-11' }),
-    ).toBeNull();
+    ).toEqual([]);
   });
 });

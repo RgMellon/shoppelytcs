@@ -5,6 +5,7 @@ import type { AdRepository } from '../../domain/ad.repository';
 import type { AdSession, AdSource } from '../../domain/ad.source';
 import { callFailure, type CallFailure } from '../../domain/call-failure';
 import { jobWindow, manualWindow } from '../../domain/catch-up';
+import { daysReadOf } from '../../domain/coverage';
 import type { AdOwner, Campaign, ListedCampaign } from '../../domain/campaign';
 import { splitDays, type DayWindow } from '../../domain/day-window';
 import { readWindow } from '../../domain/performance';
@@ -28,6 +29,7 @@ interface Walk {
   session: AdSession;
   owner: AdOwner;
   windows: DayWindow[];
+  history: SyncLog[];
   found: string[];
   removed: Campaign[];
   settled: Set<string>;
@@ -101,11 +103,13 @@ export class SyncAdsUseCase {
 
   private async sync(userId: string, session: AdSession, plan: Plan) {
     const owner = { userId, shopId: session.shopId };
-    const window = plan.window(await this.ads.finishedLogs(owner));
+    const history = await this.ads.finishedLogs(owner);
+    const window = plan.window(history);
     const walk: Walk = {
       session,
       owner,
       windows: splitDays(window),
+      history,
       found: [],
       removed: [],
       settled: new Set(),
@@ -216,14 +220,11 @@ export class SyncAdsUseCase {
     const ids = walk.removed.map((campaign) => campaign.campaignId);
     return this.readPerformance(walk, window, ids, (id, code, kind) => {
       const campaign = walk.removed.find((entry) => entry.campaignId === id)!;
-      const atRisk = daysAtRisk(campaign, window);
-      if (!atRisk) return;
-      this.fail(
-        walk,
-        id,
-        kind === 'refused' ? 'campaign_removed' : code,
-        atRisk,
-      );
+      const refused = kind === 'refused';
+      const read = refused ? daysReadOf(walk.history, id) : undefined;
+      for (const stretch of daysAtRisk(campaign, window, read)) {
+        this.fail(walk, id, refused ? 'campaign_removed' : code, stretch);
+      }
     });
   }
 

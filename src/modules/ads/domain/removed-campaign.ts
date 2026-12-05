@@ -1,6 +1,10 @@
-import { DAY_MS, dayOf } from '../../../common/calendar/sao-paulo-calendar';
+import {
+  addDays,
+  DAY_MS,
+  dayOf,
+} from '../../../common/calendar/sao-paulo-calendar';
 import type { Campaign } from './campaign';
-import type { DayWindow } from './day-window';
+import { daysIn, type DayWindow } from './day-window';
 
 const STILL_REQUESTED_DAYS = 8;
 
@@ -15,11 +19,17 @@ export function isStillRequested(campaign: Campaign, now: Date) {
 export function daysAtRisk(
   campaign: Campaign,
   window: DayWindow,
-): DayWindow | null {
-  if (!campaign.lastListedAt || !campaign.unlistedAt) return null;
-  const lastListed = dayOf(campaign.lastListedAt);
+  alreadyRead: Set<string> = new Set(),
+): DayWindow[] {
+  if (!campaign.unlistedAt) return [];
   const gone = dayOf(campaign.unlistedAt);
-  const from = lastListed > window.from ? lastListed : window.from;
   const to = gone < window.to ? gone : window.to;
-  return from <= to ? { from, to } : null;
+  const stretches: DayWindow[] = [];
+  for (const day of daysIn({ from: window.from, to })) {
+    if (alreadyRead.has(day)) continue;
+    const last = stretches.at(-1);
+    if (last && addDays(last.to, 1) === day) last.to = day;
+    else stretches.push({ from: day, to: day });
+  }
+  return stretches;
 }

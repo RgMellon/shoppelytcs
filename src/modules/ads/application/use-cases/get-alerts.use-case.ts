@@ -2,12 +2,13 @@ import { DomainError } from '../../../../common/errors/domain.error';
 import type { AdRepository } from '../../domain/ad.repository';
 import type { AdSource } from '../../domain/ad.source';
 import {
+  alertsFreshness,
   alertsWindow,
   campaignAlerts,
   checkBalance,
 } from '../../domain/alerts';
 import type { AdOwner } from '../../domain/campaign';
-import { freshness, NEVER_SYNCED } from '../../domain/coverage';
+import { NEVER_SYNCED } from '../../domain/coverage';
 import type { AdAccess } from '../ad-access';
 
 export class GetAlertsUseCase {
@@ -34,7 +35,7 @@ export class GetAlertsUseCase {
         ? { checked: false, alert: null }
         : checkBalance(balance, days, logs, now);
     return {
-      ...freshness(logs, window, now),
+      ...alertsFreshness(campaigns, logs, now),
       balanceChecked: checked.checked,
       items: [
         ...(checked.alert ? [checked.alert] : []),

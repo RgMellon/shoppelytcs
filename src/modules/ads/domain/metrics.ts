@@ -62,6 +62,14 @@ function money(value: number, divisor: number) {
   return rounded(value, divisor, 100);
 }
 
+function hundredths(value: number) {
+  return BigInt(Math.round(value * 100));
+}
+
 function rounded(value: number, divisor: number, scale: number) {
-  return divisor ? Math.round((value / divisor) * scale) / scale : null;
+  if (!divisor) return null;
+  const dividend = hundredths(value);
+  const whole = hundredths(divisor);
+  const halfUp = (2n * dividend * BigInt(scale) + whole) / (2n * whole);
+  return Number(halfUp) / scale;
 }
