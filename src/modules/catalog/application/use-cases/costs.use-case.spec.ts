@@ -66,7 +66,7 @@ describe('product costs', () => {
     ['no filament', { ...complete, filamentCost: null }, false],
     ['no energy', { ...complete, energyCost: undefined }, false],
     ['no packaging', { ...complete, packagingCost: null }, false],
-    ['no fee', { ...complete, shopeeFeePct: null }, false],
+    ['no fee percentage', { ...complete, shopeeFeePct: null }, true],
   ])('is complete with %s: %s', async (_, cost, isComplete) => {
     const { save } = await setup();
     await expect(save('11', cost)).resolves.toMatchObject({ isComplete });

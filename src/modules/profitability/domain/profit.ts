@@ -1,5 +1,5 @@
 import type { AdTotals } from './ad-attribution';
-import { cents, feeCents, ratio, reais, sum } from './money';
+import { cents, ratio, reais, sum } from './money';
 import type { VariantSales } from './sales';
 import type { CatalogProduct, CatalogVariant, UnitCost } from './shop-data';
 
@@ -118,6 +118,7 @@ interface Line {
   units: number;
   revenueCents: number;
   freeUnits: number;
+  feeCents: number;
 }
 
 function variantLines(
@@ -151,6 +152,7 @@ function line(variant: CatalogVariant, sales?: VariantSales): Line {
     units: sales?.units ?? 0,
     revenueCents: sales?.revenueCents ?? 0,
     freeUnits: sales?.freeUnits ?? 0,
+    feeCents: sales?.feeCents ?? 0,
   };
 }
 
@@ -163,7 +165,7 @@ function toVariantProfit(line: Line): VariantProfit {
         cents(cost.failureReserve)) *
       units
     : null;
-  const fee = cost ? feeCents(revenueCents, cost.shopeeFeePct) : null;
+  const fee = cost ? line.feeCents : null;
   const contribution = cost ? revenueCents - production! - fee! : null;
   return {
     modelId: line.modelId,

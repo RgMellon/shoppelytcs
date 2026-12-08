@@ -19,7 +19,6 @@ const REQUIRED = [
   'filamentCost',
   'energyCost',
   'packagingCost',
-  'shopeeFeePct',
 ] as const;
 
 export function isCompleteCost(cost: ProductCost | null): boolean {

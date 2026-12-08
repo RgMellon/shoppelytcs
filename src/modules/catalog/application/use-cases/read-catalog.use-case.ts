@@ -48,7 +48,6 @@ function toVariant({ modelId, name, isActive, stockAvailable, cost }: Variant) {
           energyCost: cost!.energyCost!,
           packagingCost: cost!.packagingCost!,
           failureReserve: cost!.failureReserve ?? 0,
-          shopeeFeePct: cost!.shopeeFeePct!,
         }
       : null,
   };
