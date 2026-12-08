@@ -45,10 +45,10 @@ describe('Catalog costs (e2e)', () => {
     return shop;
   }
   const cost = {
-    filamentCost: 5.25,
+    filamentGrams: 35,
+    filamentPricePerKg: 68,
     energyCost: 1,
     packagingCost: 0.5,
-    shopeeFeePct: 0.14,
     notes: 'PLA',
   };
 
@@ -60,6 +60,7 @@ describe('Catalog costs (e2e)', () => {
     const saved = {
       modelId: '11',
       ...cost,
+      filamentCost: 2.38,
       failureReserve: null,
       isComplete: true,
     };
@@ -81,15 +82,19 @@ describe('Catalog costs (e2e)', () => {
       { notes: 'x' },
       { filament_cost: 1 },
       { ...cost, extra: 1 },
-      { filamentCost: -1 },
-      { filamentCost: 1.234 },
-      { filamentCost: 100_000_000 },
-      { filamentCost: '5' },
-      { filamentCost: 1e-7 },
-      { shopeeFeePct: 1e-7 },
-      { shopeeFeePct: 1.5e-7 },
-      { shopeeFeePct: 14 },
-      { shopeeFeePct: 0.12345 },
+      { ...cost, filamentCost: 2.38 },
+      { ...cost, filamentCost: null },
+      { ...cost, shopeeFeePct: 0.14 },
+      { ...cost, shopeeFeePct: null },
+      { filamentGrams: 35 },
+      { filamentPricePerKg: 68 },
+      { ...cost, filamentGrams: -1 },
+      { ...cost, filamentGrams: 1.234 },
+      { ...cost, filamentGrams: 100_000_000 },
+      { ...cost, filamentGrams: '5' },
+      { ...cost, filamentGrams: 1e-7 },
+      { ...cost, filamentPricePerKg: -1 },
+      { ...cost, filamentPricePerKg: 1.234 },
       { ...cost, notes: 'a'.repeat(2001) },
       [cost],
     ]) {
@@ -120,7 +125,8 @@ describe('Catalog costs (e2e)', () => {
       COST,
     ];
     for (const path of paths) await get(bia.bearer, path).expect(404);
-    await put(bia.bearer, cost).expect(404);
+    await put(bia.bearer, { ...cost, filamentGrams: 1 }).expect(404);
+    expect((await get(ana.bearer, COST)).body).toMatchObject(cost);
     expect((await get(bia.bearer, '/catalog/products')).body).toMatchObject({
       total: 0,
     });

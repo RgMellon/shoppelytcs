@@ -9,11 +9,11 @@ import { daysAgo, FakeOrders } from './fake-orders';
 import { type FakeCall, type FakeShopee, tokens } from './fake-shopee';
 
 export const COST_BODY = {
-  filamentCost: 3.5,
+  filamentGrams: 50,
+  filamentPricePerKg: 70,
   energyCost: 1.5,
   packagingCost: 2,
   failureReserve: 0.5,
-  shopeeFeePct: 0.2,
 };
 
 export class ProfitabilityShop {

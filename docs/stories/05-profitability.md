@@ -1,5 +1,8 @@
 # Domínio: Profitability
 
+> A taxa por percentual cadastrado descrita aqui foi substituída pela tabela de faixas. As contas
+> atuais estão em [profitability-fluxo.md](../profitability-fluxo.md).
+
 ## Contexto
 Coração do sistema. Cruza dados de todos os outros domínios para calcular lucro real por produto e variação.
 Não tem tabelas próprias na v1 — lê de Catalog, Orders e Ads e calcula on-the-fly.

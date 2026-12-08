@@ -5,7 +5,7 @@ import {
   type Product,
   type Variant,
 } from '../../domain/product';
-import { isCompleteCost } from '../../domain/product-cost';
+import { filamentCost, isCompleteCost } from '../../domain/product-cost';
 import type { CatalogAccess } from '../catalog-access';
 
 export class ReadCatalogUseCase {
@@ -44,7 +44,7 @@ function toVariant({ modelId, name, isActive, stockAvailable, cost }: Variant) {
     stockAvailable,
     cost: isCompleteCost(cost)
       ? {
-          filamentCost: cost!.filamentCost!,
+          filamentCost: filamentCost(cost!)!,
           energyCost: cost!.energyCost!,
           packagingCost: cost!.packagingCost!,
           failureReserve: cost!.failureReserve ?? 0,
