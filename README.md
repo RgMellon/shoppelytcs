@@ -81,7 +81,7 @@ Com a loja conectada:
 | `GET /catalog/products/:itemId/costs` | Custos de todas as variações |
 | `GET` e `PUT /catalog/products/:itemId/variants/:modelId/cost` | Lê e grava o custo; o `PUT` substitui o custo inteiro. Produto sem variação usa `modelId` 0 |
 
-Campos do custo: `filamentCost`, `energyCost`, `packagingCost`, `failureReserve` (reais), `shopeeFeePct` (fração, `0.14` = 14%) e `notes`.
+Campos do custo: `filamentGrams` e `filamentPricePerKg` (enviados juntos), `energyCost`, `packagingCost`, `failureReserve` (reais) e `notes`. A resposta traz `filamentCost`, calculado. A taxa da Shopee não é cadastrada: o lucro a calcula pela [tabela de faixas](docs/profitability-fluxo.md#taxa-da-shopee).
 
 ### Banco de dados
 
