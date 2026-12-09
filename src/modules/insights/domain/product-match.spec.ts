@@ -59,6 +59,7 @@ describe('unwrittenWords', () => {
   it.each([
     ['escova', ['como está a escova dupla?'], []],
     ['escova pro', ['como está a escova dupla?'], ['pro']],
+    ['escova dupla pro', ['como vai o produto escova dupla?'], ['pro']],
     [
       'saboneteira',
       ['e os gastos?', 'Gastou R$ 5. Produto: Saboneteira XPTÓ'],

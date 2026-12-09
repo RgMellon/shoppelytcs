@@ -120,7 +120,9 @@ export class AskProductQuestionUseCase {
     };
     if (itemId !== undefined) await this.fix(scope, itemId);
     const figures: Figure[] = [];
-    const results: object[] = [];
+    const results: object[] = scope.product
+      ? [{ product: scope.product.name }]
+      : [];
     const turns: Turn[] = [
       ...(input.history ?? []).flatMap((past): Turn[] => [
         { type: 'user', text: past.question },

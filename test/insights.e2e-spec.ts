@@ -522,6 +522,45 @@ describe('Questions about a product (e2e)', () => {
       await askAny(app, bearer, { question: 'e o vaso 3 em 1?' }).expect(200);
     });
 
+    it('accepts a number of the product name when the id was sent', async () => {
+      world.catalog.products[0].name = 'Vaso 3 em 1';
+      const { bearer } = await world.synced();
+      gemini.reset(
+        callTool('sales_and_profit'),
+        say('O Vaso 3 em 1 vendeu 10 unidades.'),
+      );
+
+      await askAny(app, bearer, {
+        question: 'e o vaso?',
+        itemId: '100',
+      }).expect(200);
+    });
+
+    it('does not take a word the owner only wrote inside another word', async () => {
+      world.catalog.products.push(
+        product(101, 'Escova Dupla'),
+        product(102, 'Escova Dupla Pro'),
+      );
+      const { bearer } = await world.synced();
+      gemini.reset(
+        callTool('find_product', { name: 'escova dupla pro' }),
+        callTool('find_product', { name: 'escova dupla' }),
+      );
+
+      const response = await askAny(app, bearer, {
+        question: 'como vai o produto escova dupla?',
+      }).expect(200);
+
+      expect(gemini.results(1)).toEqual([
+        { error: expect.stringContaining('pro') as string },
+      ]);
+      expect(response.body).toMatchObject({
+        type: 'choose_product',
+        reason: 'ambiguous',
+        total: 2,
+      });
+    });
+
     it('only accepts words the owner wrote or the history has', async () => {
       const { bearer } = await world.synced();
       gemini.reset(

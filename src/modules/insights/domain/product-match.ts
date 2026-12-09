@@ -35,8 +35,8 @@ export function suggestByWord<T extends { name: string }>(
 }
 
 export function unwrittenWords(name: string, texts: string[]): string[] {
-  const written = wordsOf(texts.join(' ')).join(' ');
-  return wordsOf(name).filter((word) => !written.includes(word));
+  const written = new Set(wordsOf(texts.join(' ')));
+  return wordsOf(name).filter((word) => !written.has(word));
 }
 
 function byName(a: { name: string }, b: { name: string }) {
