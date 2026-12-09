@@ -20,6 +20,12 @@ import {
 } from '../errors/catalog.errors';
 import { DomainError } from '../errors/domain.error';
 import {
+  InvalidQuestionPeriodError,
+  ModelNotConfiguredError,
+  ModelUnavailableError,
+  UnverifiedAnswerError,
+} from '../errors/insights.errors';
+import {
   InvalidDateRangeError,
   OrderNotFoundError,
 } from '../errors/orders.errors';
@@ -66,6 +72,10 @@ const STATUS_BY_ERROR = new Map<ErrorClass, HttpStatus>([
   [OrderNotFoundError, HttpStatus.NOT_FOUND],
   [InvalidDateRangeError, HttpStatus.BAD_REQUEST],
   [CampaignNotFoundError, HttpStatus.NOT_FOUND],
+  [InvalidQuestionPeriodError, HttpStatus.BAD_REQUEST],
+  [ModelUnavailableError, HttpStatus.BAD_GATEWAY],
+  [UnverifiedAnswerError, HttpStatus.BAD_GATEWAY],
+  [ModelNotConfiguredError, HttpStatus.SERVICE_UNAVAILABLE],
 ]);
 
 @Catch(DomainError)
