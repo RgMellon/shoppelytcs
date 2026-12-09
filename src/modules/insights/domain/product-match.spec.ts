@@ -43,6 +43,41 @@ describe('findByName', () => {
   });
 });
 
+describe('plurals and connectors', () => {
+  const real = 'Porta Escova Dente Moderno 4 Divisões + Creme Dental';
+  const shop = named(real, 'Árvore de Natal Decorativa', 'Botão Flor');
+
+  it.each([
+    ['Escova de dentes', [real]],
+    ['escovas de dente', [real]],
+    ['divisão', [real]],
+    ['botões', ['Botão Flor']],
+    ['flores', ['Botão Flor']],
+    ['de', []],
+    ['escvoa', []],
+  ])('matches "%s"', (name, expected) => {
+    expect(namesOf(findByName(shop, name))).toEqual(expected);
+  });
+
+  it('does not suggest a product only because of a connector', () => {
+    expect(namesOf(suggestByWord(shop, 'copo de vidro'))).toEqual([]);
+  });
+
+  it('suggests first the product with more words in common', () => {
+    const found = suggestByWord(
+      named('Caixa Preta', 'Porta Escova Preto'),
+      'porta escova preta',
+    );
+    expect(namesOf(found)).toEqual(['Porta Escova Preto', 'Caixa Preta']);
+  });
+
+  it('accepts the singular of a word the owner wrote', () => {
+    expect(
+      unwrittenWords('escova de dente', ['e as escovas, dentes?']),
+    ).toEqual([]);
+  });
+});
+
 describe('suggestByWord', () => {
   const shop = named('Escova', 'Saboneteira XPTÓ', 'Vaso');
 

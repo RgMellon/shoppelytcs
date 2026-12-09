@@ -50,6 +50,10 @@ flowchart TD
 | Regra | Exemplo |
 | --- | --- |
 | A busca ignora maiúsculas, acentos e pontuação, e a palavra pode estar no meio do nome | "xpto" acha "Saboneteira XPTÓ" |
+| Singular e plural contam como a mesma palavra | "escovas de dentes" acha "Porta Escova Dente" |
+| `de`, `da`, `do`, `das`, `dos`, `em`, `com`, `para` e `pra` são ignoradas | "copo de vidro" não sugere "Árvore de Natal" |
+| As sugestões vêm primeiro as com mais palavras em comum | |
+| Erro de digitação não é corrigido | "escvoa" não acha |
 | Resolve só quando exatamente um produto contém todas as palavras | "escova" com "Escova" e "Escova Dupla" pede a escolha |
 | Produto inativo não entra | produto que saiu da Shopee não é achado pelo nome |
 | Com `itemId` não há busca: o produto é o dele, só nessa pergunta | a escolha de um candidato |
