@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import {
   ModelNotConfiguredError,
   ModelUnavailableError,
@@ -22,6 +23,8 @@ interface Step {
 }
 
 export class GeminiChatModel implements ChatModel {
+  private readonly logger = new Logger(GeminiChatModel.name);
+
   constructor(
     private readonly apiKey: () => string | undefined,
     private readonly model: () => string | undefined,
@@ -61,7 +64,7 @@ export class GeminiChatModel implements ChatModel {
       }
       return (await response.json()) as { status?: string; steps?: Step[] };
     } catch (error) {
-      console.warn(error instanceof Error ? error.message : error);
+      this.logger.warn(error instanceof Error ? error.message : error);
       throw new ModelUnavailableError();
     }
   }

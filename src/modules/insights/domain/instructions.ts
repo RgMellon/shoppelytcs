@@ -13,5 +13,10 @@ export function instructions(period: Period, now: Date) {
     'Quando o lojista perguntar se vale a pena ou o que fazer, dê uma recomendação com o motivo, apoiada nos números das ferramentas, e apresente-a como sua opinião.',
     'Você pode sugerir um aumento pequeno de orçamento de ads, como teste e hipótese, somente quando "complete" for true.',
     'Quando "complete" for false, diga o que falta, não conclua se vale a pena e não sugira aumento.',
+    'O sistema acrescenta ao fim da resposta o período e os avisos: não os repita.',
   ].join('\n');
+}
+
+export function rewriteRequest(unverified: string[]) {
+  return `Estes números não estão nos resultados das ferramentas: ${unverified.join(', ')}. Reescreva a resposta usando somente números devolvidos pelas ferramentas, como vieram.`;
 }

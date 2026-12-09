@@ -1,8 +1,18 @@
-import { ModelUnavailableError } from '../../../../common/errors/insights.errors';
-import { InvalidQuestionPeriodError } from '../../../../common/errors/insights.errors';
+import { dayOf } from '../../../../common/calendar/sao-paulo-calendar';
+import {
+  InvalidQuestionPeriodError,
+  ModelUnavailableError,
+  UnverifiedAnswerError,
+} from '../../../../common/errors/insights.errors';
 import type { ChatModel, ToolCall, Turn } from '../../domain/chat-model';
-import { instructions } from '../../domain/instructions';
-import { defaultPeriod, type Period, periodOf } from '../../domain/period';
+import { footer } from '../../domain/footer';
+import { instructions, rewriteRequest } from '../../domain/instructions';
+import {
+  daysOf,
+  defaultPeriod,
+  type Period,
+  periodOf,
+} from '../../domain/period';
 import type { ProductFiguresReader } from '../../domain/product-figures';
 import {
   adsView,
@@ -12,11 +22,13 @@ import {
   salesView,
   TOOLS,
 } from '../../domain/tools';
+import { unverifiedNumbers } from '../../domain/verification';
 
 const MAX_MODEL_CALLS = 5;
 
 export interface Question {
   question: string;
+  history?: { question: string; answer: string }[];
   from?: string;
   to?: string;
 }
@@ -25,7 +37,14 @@ export interface Figure {
   tool: string;
   from: string | null;
   to: string | null;
-  data: { complete: boolean };
+  data: { complete: boolean; missing: string[] };
+}
+
+interface Scope {
+  userId: string;
+  itemId: string;
+  fallback: Period;
+  now: Date;
 }
 
 export class AskProductQuestionUseCase {
@@ -43,8 +62,17 @@ export class AskProductQuestionUseCase {
       itemId,
       fallback,
     );
+    const scope = { userId, itemId, fallback, now };
     const figures: Figure[] = [];
-    const turns: Turn[] = [{ type: 'user', text: input.question }];
+    const results: object[] = [];
+    const turns: Turn[] = [
+      ...(input.history ?? []).flatMap((past): Turn[] => [
+        { type: 'user', text: past.question },
+        { type: 'answer', text: past.answer },
+      ]),
+      { type: 'user', text: input.question },
+    ];
+    let rewritten = false;
 
     for (let call = 0; call < MAX_MODEL_CALLS; call++) {
       const reply = await this.model.reply({
@@ -52,25 +80,29 @@ export class AskProductQuestionUseCase {
         tools: TOOLS,
         turns,
       });
-      if (!reply.calls.length) {
-        return {
-          answer: reply.text,
-          periods: periodsOf(figures),
-          complete: figures.every((figure) => figure.data.complete),
-          catalogSyncedAt,
-          figures,
-        };
-      }
       turns.push({ type: 'model', steps: reply.steps });
-      for (const toolCall of reply.calls) {
-        const result = await this.run(
-          { userId, itemId, fallback, now },
-          toolCall,
-          figures,
-        );
-        turns.push({ type: 'tool_result', call: toolCall, result });
+      if (reply.calls.length) {
+        for (const toolCall of reply.calls) {
+          const result = await this.run(scope, toolCall, figures);
+          if (!('error' in result)) results.push(result);
+          turns.push({ type: 'tool_result', call: toolCall, result });
+        }
+        continue;
       }
+      if (!figures.length) throw new UnverifiedAnswerError();
+      const unverified = unverifiedNumbers(
+        reply.text,
+        results,
+        knownDays(figures, scope, catalogSyncedAt),
+      );
+      if (!unverified.length) {
+        return answerOf(reply.text, figures, catalogSyncedAt);
+      }
+      if (rewritten) throw new UnverifiedAnswerError();
+      rewritten = true;
+      turns.push({ type: 'user', text: rewriteRequest(unverified) });
     }
+    if (rewritten) throw new UnverifiedAnswerError();
     throw new ModelUnavailableError();
   }
 
@@ -82,16 +114,17 @@ export class AskProductQuestionUseCase {
   }
 
   private async run(
-    scope: { userId: string; itemId: string; fallback: Period; now: Date },
+    scope: Scope,
     call: ToolCall,
     figures: Figure[],
   ): Promise<object> {
     if (!TOOLS.some((tool) => tool.name === call.name)) {
       return { error: 'ferramenta desconhecida' };
     }
+    const dated = call.name !== 'unit_margin';
     const { from, to } = call.arguments;
     const period =
-      call.name === 'unit_margin' || (from === undefined && to === undefined)
+      !dated || (from === undefined && to === undefined)
         ? scope.fallback
         : periodOf(from, to, scope.now);
     if (!period) {
@@ -101,20 +134,17 @@ export class AskProductQuestionUseCase {
       };
     }
     const data = await this.read(call.name, scope, period);
-    if (call.name === 'unit_margin') {
-      figures.push({ tool: call.name, from: null, to: null, data });
-      return data;
-    }
-    figures.push({ tool: call.name, ...period, data });
-    return { period: periodView(period), ...data };
+    figures.push({
+      tool: call.name,
+      from: dated ? period.from : null,
+      to: dated ? period.to : null,
+      data,
+    });
+    return dated ? { period: periodView(period), ...data } : data;
   }
 
-  private async read(
-    tool: string,
-    { userId, itemId }: { userId: string; itemId: string },
-    period: Period,
-  ) {
-    const of = [userId, itemId, period] as const;
+  private async read(tool: string, scope: Scope, period: Period) {
+    const of = [scope.userId, scope.itemId, period] as const;
     if (tool === 'unit_margin') {
       return marginView(await this.products.unitMargin(...of));
     }
@@ -128,10 +158,45 @@ export class AskProductQuestionUseCase {
   }
 }
 
+function answerOf(
+  text: string,
+  figures: Figure[],
+  catalogSyncedAt: Date | null,
+) {
+  const periods = periodsOf(figures);
+  const complete = figures.every((figure) => figure.data.complete);
+  const used = new Set(figures.map((figure) => figure.tool));
+  const notes = footer({
+    periods,
+    complete,
+    missing: [...new Set(figures.flatMap((figure) => figure.data.missing))],
+    usedAds: used.has('ads_performance'),
+    usedMargin: used.has('unit_margin'),
+    catalogSyncedAt,
+  });
+  return {
+    answer: notes ? `${text}\n\n${notes}` : text,
+    periods,
+    complete,
+    catalogSyncedAt,
+    figures,
+  };
+}
+
 function periodsOf(figures: Figure[]) {
   const periods = new Map<string, Period>();
   for (const { from, to } of figures) {
     if (from && to) periods.set(`${from}${to}`, { from, to });
   }
   return [...periods.values()];
+}
+
+function knownDays(
+  figures: Figure[],
+  { fallback, now }: Scope,
+  catalogSyncedAt: Date | null,
+) {
+  const days = [fallback, ...periodsOf(figures)].flatMap(daysOf);
+  if (catalogSyncedAt) days.push(dayOf(catalogSyncedAt));
+  return [...new Set([...days, dayOf(now)])];
 }

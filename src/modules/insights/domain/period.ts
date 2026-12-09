@@ -20,6 +20,12 @@ export function periodOf(from: unknown, to: unknown, now: Date): Period | null {
   return { from, to };
 }
 
+export function daysOf({ from, to }: Period) {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
+  return days;
+}
+
 export function lengthOf({ from, to }: Period) {
   return (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
 }

@@ -1,4 +1,6 @@
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import request from 'supertest';
 import type { App } from 'supertest/types';
 import { createApp, resetDatabase, resetThrottle, signUp } from './support/app';
 import { adDay } from './support/fake-ads';
@@ -155,5 +157,214 @@ describe('Questions about a product (e2e)', () => {
     expect(gemini.requests[0].system_instruction).toContain(
       'apresente-a como sua opinião',
     );
+  });
+
+  const question = { question: 'quanto lucrei?' };
+
+  it('asks once for a rewrite and then accepts the corrected text', async () => {
+    const { bearer } = await world.synced();
+    gemini.reset(
+      callTool('sales_and_profit'),
+      say('Sim, lucrou R$ 500,00 com 61 unidades.'),
+      say('Lucrou R$ 200,00.'),
+    );
+
+    const response = await ask(app, bearer, {
+      question: 'lucrei R$ 500?',
+    }).expect(200);
+
+    expect((response.body as { answer: string }).answer).toMatch(
+      /^Lucrou R\$ 200,00\.\n\nPeríodo: \d\d\/\d\d a \d\d\/\d\d\.$/,
+    );
+    expect(gemini.requests[2].input.at(-1)).toMatchObject({
+      type: 'user_input',
+      content: [{ text: expect.stringContaining('61') as string }],
+    });
+  });
+
+  it.each([
+    [
+      'keeps inventing a number',
+      [callTool('sales_and_profit'), say('R$ 9,00'), say('R$ 9,00')],
+    ],
+    ['uses no tool', [say('Você lucrou bastante.')]],
+    ['only gets tool errors', [callTool('delete_all'), say('Tudo certo.')]],
+  ])('withholds the text when the model %s', async (_, answers) => {
+    const { bearer } = await world.synced();
+    gemini.reset(...answers);
+
+    const response = await ask(app, bearer, question).expect(502);
+
+    expect(response.body).toEqual({
+      statusCode: 502,
+      code: 'unverified_answer',
+      message: 'The numbers of the answer could not be verified',
+    });
+    expect(gemini.requests).toHaveLength(answers.length);
+  });
+
+  it('only trusts history as context, never as a source of numbers', async () => {
+    const { bearer } = await world.synced();
+    const history = [{ question: 'e o ads?', answer: 'Gastou R$ 999,00.' }];
+    gemini.reset(
+      callTool('sales_and_profit'),
+      say('R$ 999,00'),
+      say('R$ 999,00'),
+    );
+
+    await ask(app, bearer, { ...question, history }).expect(502);
+
+    expect(gemini.requests[0].input).toEqual([
+      { type: 'user_input', content: [{ type: 'text', text: 'e o ads?' }] },
+      {
+        type: 'model_output',
+        content: [{ type: 'text', text: 'Gastou R$ 999,00.' }],
+      },
+      {
+        type: 'user_input',
+        content: [{ type: 'text', text: 'quanto lucrei?' }],
+      },
+    ]);
+  });
+
+  it.each([
+    [Array(11).fill({ question: 'a', answer: 'b' })],
+    [[{ question: 'a'.repeat(501), answer: 'b' }]],
+    [[{ question: 'a', answer: 'b'.repeat(4001) }]],
+    [['solto']],
+    [[[]]],
+    [null],
+  ])('refuses an invalid history %#', async (history) => {
+    const { bearer } = await world.synced();
+
+    await ask(app, bearer, { ...question, history }).expect(400);
+
+    expect(gemini.requests).toEqual([]);
+  });
+
+  it('shows every period used and rejects a bad one from the model', async () => {
+    const { bearer } = await world.synced();
+    const month = { from: adDay(30), to: adDay(1) };
+    gemini.reset(
+      callTool('sales_and_profit', month),
+      callTool('sales_and_profit', { from: adDay(91), to: adDay(1) }),
+      callTool('sales_and_profit', { itemId: '999', userId: 'outro' }),
+      say('Vendeu 10 unidades.'),
+    );
+
+    const response = await ask(app, bearer, question).expect(200);
+
+    expect(response.body).toMatchObject({
+      periods: [month, lastWeek],
+      figures: [{ ...month }, { data: { total: { units: '10' } } }],
+    });
+    expect((response.body as { answer: string }).answer).toContain('Períodos:');
+    expect(gemini.results()[1]).toEqual({
+      error: expect.stringContaining('período inválido') as string,
+    });
+  });
+
+  it('adds the fixed notes for incomplete data, ads and catalog', async () => {
+    const { bearer } = await world.synced();
+    await request(app.getHttpServer())
+      .delete('/catalog/products/100/variants/11/cost')
+      .set('Authorization', bearer);
+    world.catalog.products[0].models.push({
+      id: 12,
+      name: 'Verde',
+      price: 40,
+      stock: 1,
+    });
+    await request(app.getHttpServer())
+      .post('/catalog/sync')
+      .set('Authorization', bearer)
+      .expect(200);
+    gemini.reset(
+      callTool('unit_margin'),
+      callTool('ads_performance'),
+      say('Falta custo.'),
+    );
+
+    const response = await ask(app, bearer, question).expect(200);
+
+    const body = response.body as { answer: string; complete: boolean };
+    expect(body.complete).toBe(false);
+    expect(body.answer).toMatch(
+      /dados incompletos: falta cadastrar o custo.*\.\nRessalva: parte das vendas atribuídas talvez acontecesse sem o anúncio\.\nPreços e estoque do catálogo de \d\d\/\d\d\/\d{4}\.$/,
+    );
+  });
+
+  it('writes nothing, calls no Shopee and sends no private data', async () => {
+    world.orders.orders[0].sn = 'PEDIDO-SECRETO';
+    const { bearer, userId } = await world.synced();
+    const before = await world.rows();
+    shopee.calls = [];
+    gemini.reset(
+      callTool('sales_and_profit'),
+      callTool('unit_margin'),
+      callTool('ads_performance'),
+      callTool('selling_prices'),
+      say('Tudo certo.'),
+    );
+
+    await ask(app, bearer, question).expect(200);
+
+    expect(await world.rows()).toEqual(before);
+    expect(shopee.calls).toEqual([]);
+    const sent = gemini.raw.join('');
+    for (const secret of [
+      'PEDIDO-SECRETO',
+      'comprador-secreto',
+      'ana@loja.com',
+      userId,
+      bearer.slice(7),
+      'test-partner-key',
+      'test-gemini-key',
+      'access-',
+    ]) {
+      expect(sent).not.toContain(secret);
+    }
+  });
+
+  it('stops after five calls to the model', async () => {
+    const { bearer } = await world.synced();
+    gemini.reset(
+      ...Array.from({ length: 6 }, () => callTool('sales_and_profit')),
+    );
+
+    const response = await ask(app, bearer, question).expect(502);
+
+    expect(response.body).toMatchObject({ code: 'model_unavailable' });
+    expect(gemini.requests).toHaveLength(5);
+  });
+
+  it('does not repeat what Google said when it fails', async () => {
+    const { bearer } = await world.synced();
+    gemini.reset({ status: 429, body: { error: { message: 'segredo' } } });
+
+    const response = await ask(app, bearer, question).expect(502);
+
+    expect(response.body).toMatchObject({ code: 'model_unavailable' });
+    expect(JSON.stringify(response.body)).not.toContain('segredo');
+  });
+
+  it('answers 503 without a key', async () => {
+    const { bearer } = await world.synced();
+    const config = app.get(ConfigService, { strict: false });
+    const spy = jest.spyOn(config, 'get').mockReturnValue('');
+
+    const response = await ask(app, bearer, question).expect(503);
+    spy.mockRestore();
+
+    expect(response.body).toMatchObject({ code: 'model_not_configured' });
+  });
+
+  it('allows ten questions a minute', async () => {
+    const { bearer } = await world.synced();
+    for (let asked = 0; asked < 10; asked++) {
+      await ask(app, bearer, question).expect(502);
+    }
+
+    await ask(app, bearer, question).expect(429);
   });
 });
