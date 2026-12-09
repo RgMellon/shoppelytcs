@@ -38,6 +38,7 @@ export class InsightsController {
       userId,
       itemId === undefined ? undefined : new ItemIdPipe().transform(itemId),
       question,
+      true,
     );
   }
 }

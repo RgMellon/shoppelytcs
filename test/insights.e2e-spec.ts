@@ -401,7 +401,7 @@ describe('Questions about a product (e2e)', () => {
       expect(gemini.results(1)).toEqual([{ product: 'Vaso' }]);
     });
 
-    it('keeps the product fixed when the id is sent', async () => {
+    it('keeps the product fixed when the id is sent, and names it only on the new route', async () => {
       const { bearer } = await world.synced();
       const answers = [callTool('sales_and_profit'), say('Vendeu 10.')];
       gemini.reset(...answers);
@@ -414,13 +414,17 @@ describe('Questions about a product (e2e)', () => {
       }).expect(200);
 
       for (const response of [piece, sent]) {
-        const body = response.body as { answer: string };
         expect(response.body).toMatchObject({
           type: 'answer',
           product: { itemId: '100', name: 'Vaso' },
         });
-        expect(body.answer).not.toContain('Produto:');
       }
+      expect((piece.body as { answer: string }).answer).not.toContain(
+        'Produto:',
+      );
+      expect((sent.body as { answer: string }).answer).toMatch(
+        /\nProduto: Vaso\.$/,
+      );
       expect(gemini.requests[0].tools.map((tool) => tool.name)).not.toContain(
         'find_product',
       );

@@ -92,7 +92,12 @@ export class AskProductQuestionUseCase {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async execute(userId: string, itemId: string | undefined, input: Question) {
+  async execute(
+    userId: string,
+    itemId: string | undefined,
+    input: Question,
+    announce = false,
+  ) {
     const now = this.now();
     const fallback = this.requestedPeriod(input, now);
     const byName = itemId === undefined;
@@ -159,7 +164,8 @@ export class AskProductQuestionUseCase {
         results,
         knownDays(figures, scope),
       );
-      if (!unverified.length) return answerOf(reply.text, figures, scope);
+      if (!unverified.length)
+        return answerOf(reply.text, figures, scope, byName || announce);
       if (rewritten) throw new UnverifiedAnswerError();
       rewritten = true;
       turns.push({ type: 'user', text: rewriteRequest(unverified) });
@@ -280,8 +286,13 @@ export class AskProductQuestionUseCase {
   }
 }
 
-function answerOf(text: string, figures: Figure[], scope: Scope) {
-  const { catalogSyncedAt, product, byName } = scope;
+function answerOf(
+  text: string,
+  figures: Figure[],
+  scope: Scope,
+  announce: boolean,
+) {
+  const { catalogSyncedAt, product } = scope;
   const periods = periodsOf(figures);
   const complete = figures.every((figure) => figure.data.complete);
   const used = new Set(figures.map((figure) => figure.tool));
@@ -292,7 +303,7 @@ function answerOf(text: string, figures: Figure[], scope: Scope) {
     usedAds: used.has('ads_performance'),
     usedMargin: used.has('unit_margin'),
     catalogSyncedAt,
-    product: byName ? product!.name : undefined,
+    product: announce ? product!.name : undefined,
   });
   return {
     type: 'answer' as const,
