@@ -24,6 +24,7 @@ describe('unverifiedNumbers', () => {
     'Receita de R$ 1.234,50 com 20 unidades do Preto,01.',
     'De 01/12 a 07/12/2026 (7 dias), até 7 de dezembro; hoje é 08/12.',
     '1. Vendeu 20 unidades\n2. Sobra R$8,66',
+    'Sobra **R$ 8,66**, com margem de _21,0%_ e 20 mais.',
   ])('accepts %j', (text) => {
     expect(check(text)).toEqual([]);
   });
@@ -36,6 +37,11 @@ describe('unverifiedNumbers', () => {
     ['Vendeu 12 unidades.', ['12']],
     ['Vendeu em 03/11.', ['03', '11']],
     ['Sobram R$ 8,67.', ['R$ 8,67']],
+    ['Sobra R$ 8,66 mil.', ['R$ 8,66 mil']],
+    ['Sobra R$ 8,66k.', ['R$ 8,66k']],
+    ['Lucrou R$ **20,00**.', ['R$ 20,00']],
+    ['Lucrou **R$** 20.', ['R$ 20']],
+    ['O total vendido foi\n61. Um bom resultado.', ['61']],
   ])('refuses %j', (text, numbers) => {
     expect(check(text)).toEqual(numbers);
   });

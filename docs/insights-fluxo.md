@@ -94,6 +94,7 @@ flowchart TD
 | Regra | Exemplo |
 | --- | --- |
 | `R$` só confere com valor em reais; `%` só com percentual | "20%" não passa porque há "20" unidades |
+| Negrito e itálico são desconsiderados; "mil", "milhão" e "k" multiplicam o número | "R$ 5,00 mil" não confere com `R$ 5,00` |
 | O sinal é ignorado | "prejuízo de R$ 5,00" confere com `-R$ 5,00` |
 | Datas dos períodos, de hoje e do catálogo são aceitas | "01/12", "1 de dezembro" |
 | Número que está só na pergunta ou no histórico não vale | "sim, R$ 500" é recusado |
@@ -130,7 +131,7 @@ não concluir nem sugerir aumento de ads.
 
 ## O que sai para o Google
 
-A pergunta, o histórico, o nome do produto e das variações e os agregados do produto, mais o total de
+A pergunta, o histórico, o nome das variações e os agregados do produto, mais o total de
 ads da loja. Não vão dados de comprador, número de pedido, e-mail, token ou chave no corpo. Toda
 chamada leva `store: false`.
 

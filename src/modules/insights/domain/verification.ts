@@ -16,7 +16,16 @@ const MONTHS = [
 ];
 
 const NUMBER =
-  /(R\$\s*-?\s*)?(\d{1,3}(?:\.\d{3})+(?!\d)(?:,\d+)?|\d+(?:[.,]\d+)?)(\s*%)?/g;
+  /(R\$\s*-?\s*)?(\d{1,3}(?:\.\d{3})+(?!\d)(?:,\d+)?|\d+(?:[.,]\d+)?)(\s*%)?(\s*(?:mil|milhão|milhões|bilhão|bilhões|k)(?![\p{L}\d]))?/giu;
+
+const SCALES: Record<string, number> = {
+  mil: 1e3,
+  k: 1e3,
+  milhão: 1e6,
+  milhões: 1e6,
+  bilhão: 1e9,
+  bilhões: 1e9,
+};
 
 type Kind = 'money' | 'percent' | 'plain';
 
@@ -34,9 +43,8 @@ export function unverifiedNumbers(
   const known = results
     .flatMap(stringsOf)
     .flatMap((value) => numbersIn(withoutDays(value, days)));
-  const body = withoutDays(text, days).replace(
-    /^[ \t]*\d{1,2}[.)](?=\s)/gm,
-    '',
+  const body = withoutListMarkers(
+    withoutDays(text.replace(/[*_`~]/g, ''), days),
   );
   return numbersIn(body)
     .filter(
@@ -52,16 +60,33 @@ export function unverifiedNumbers(
 
 function numbersIn(text: string): Quoted[] {
   return [...text.matchAll(NUMBER)].map(
-    ([written, currency, digits, percent]) => {
+    ([written, currency, digits, percent, scale]) => {
       const grouped = /^\d{1,3}(\.\d{3})+(,|$)/.test(digits);
       const plain = grouped ? digits.replace(/\./g, '') : digits;
       return {
         kind: currency ? 'money' : percent ? 'percent' : 'plain',
-        value: Number(plain.replace(',', '.')),
+        value:
+          Number(plain.replace(',', '.')) *
+          (scale ? SCALES[scale.trim().toLowerCase()] : 1),
         written: written.trim(),
       };
     },
   );
+}
+
+function withoutListMarkers(text: string) {
+  const marker = /^[ \t]*(\d{1,2})[.)](?=\s)/gm;
+  let items = 0;
+  for (const [, number] of text.matchAll(marker)) {
+    if (Number(number) === items + 1) items++;
+  }
+  if (items < 2) return text;
+  let next = 1;
+  return text.replace(marker, (line, number) => {
+    if (Number(number) !== next) return line;
+    next++;
+    return '';
+  });
 }
 
 function withoutDays(text: string, days: string[]) {
