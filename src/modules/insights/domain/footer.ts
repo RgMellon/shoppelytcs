@@ -9,6 +9,7 @@ export function footer(answer: {
   usedAds: boolean;
   usedMargin: boolean;
   catalogSyncedAt: Date | null;
+  product?: string;
 }) {
   const lines: string[] = [];
   const { periods, missing, catalogSyncedAt } = answer;
@@ -33,5 +34,6 @@ export function footer(answer: {
       `Preços e estoque do catálogo de ${fullDay(dayOf(catalogSyncedAt))}.`,
     );
   }
+  if (answer.product) lines.push(`Produto: ${answer.product}.`);
   return lines.join('\n');
 }

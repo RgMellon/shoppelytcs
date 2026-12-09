@@ -1,10 +1,16 @@
 import { dayOf } from '../../../../common/calendar/sao-paulo-calendar';
+import { ProductNotFoundError } from '../../../../common/errors/catalog.errors';
 import {
   InvalidQuestionPeriodError,
   ModelUnavailableError,
   UnverifiedAnswerError,
 } from '../../../../common/errors/insights.errors';
-import type { ChatModel, ToolCall, Turn } from '../../domain/chat-model';
+import type {
+  ChatModel,
+  ToolCall,
+  ToolDeclaration,
+  Turn,
+} from '../../domain/chat-model';
 import { footer } from '../../domain/footer';
 import { instructions, rewriteRequest } from '../../domain/instructions';
 import {
@@ -13,9 +19,16 @@ import {
   type Period,
   periodOf,
 } from '../../domain/period';
+import type { ProductCatalog } from '../../domain/product-catalog';
 import type { ProductFiguresReader } from '../../domain/product-figures';
 import {
+  findByName,
+  unwrittenWords,
+  wordsOf,
+} from '../../domain/product-match';
+import {
   adsView,
+  FIND_PRODUCT,
   marginView,
   periodView,
   pricesView,
@@ -25,6 +38,7 @@ import {
 import { unverifiedNumbers } from '../../domain/verification';
 
 const MAX_MODEL_CALLS = 5;
+const MAX_MODEL_CALLS_BY_NAME = 6;
 
 export interface Question {
   question: string;
@@ -33,8 +47,14 @@ export interface Question {
   to?: string;
 }
 
+export interface ProductRef {
+  itemId: string;
+  name: string;
+}
+
 export interface Figure {
   tool: string;
+  product: ProductRef;
   from: string | null;
   to: string | null;
   data: { complete: boolean; missing: string[] };
@@ -42,27 +62,44 @@ export interface Figure {
 
 interface Scope {
   userId: string;
-  itemId: string;
+  product: ProductRef | null;
+  byName: boolean;
+  catalogSyncedAt: Date | null;
   fallback: Period;
   now: Date;
+  tools: ToolDeclaration[];
+  said: string[];
 }
 
 export class AskProductQuestionUseCase {
   constructor(
     private readonly model: ChatModel,
     private readonly products: ProductFiguresReader,
+    private readonly catalog: ProductCatalog,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async execute(userId: string, itemId: string, input: Question) {
+  async execute(userId: string, itemId: string | undefined, input: Question) {
     const now = this.now();
     const fallback = this.requestedPeriod(input, now);
-    const { catalogSyncedAt } = await this.products.product(
+    const byName = itemId === undefined;
+    const scope: Scope = {
       userId,
-      itemId,
+      product: null,
+      byName,
+      catalogSyncedAt: null,
       fallback,
-    );
-    const scope = { userId, itemId, fallback, now };
+      now,
+      tools: byName ? [FIND_PRODUCT, ...TOOLS] : TOOLS,
+      said: [
+        input.question,
+        ...(input.history ?? []).flatMap((past) => [
+          past.question,
+          past.answer,
+        ]),
+      ],
+    };
+    if (itemId !== undefined) await this.fix(scope, itemId);
     const figures: Figure[] = [];
     const results: object[] = [];
     const turns: Turn[] = [
@@ -72,18 +109,27 @@ export class AskProductQuestionUseCase {
       ]),
       { type: 'user', text: input.question },
     ];
+    const maxCalls = byName ? MAX_MODEL_CALLS_BY_NAME : MAX_MODEL_CALLS;
     let rewritten = false;
 
-    for (let call = 0; call < MAX_MODEL_CALLS; call++) {
+    for (let call = 0; call < maxCalls; call++) {
       const reply = await this.model.reply({
-        instructions: instructions(fallback, now),
-        tools: TOOLS,
+        instructions: instructions(fallback, now, !byName),
+        tools: scope.tools,
         turns,
       });
       turns.push({ type: 'model', steps: reply.steps });
       if (reply.calls.length) {
+        const done = new Map<ToolCall, object>();
+        const ordered = [
+          ...reply.calls.filter((toolCall) => toolCall.name === 'find_product'),
+          ...reply.calls.filter((toolCall) => toolCall.name !== 'find_product'),
+        ];
+        for (const toolCall of ordered) {
+          done.set(toolCall, await this.run(scope, toolCall, figures));
+        }
         for (const toolCall of reply.calls) {
-          const result = await this.run(scope, toolCall, figures);
+          const result = done.get(toolCall)!;
           if (!('error' in result)) results.push(result);
           turns.push({ type: 'tool_result', call: toolCall, result });
         }
@@ -93,17 +139,54 @@ export class AskProductQuestionUseCase {
       const unverified = unverifiedNumbers(
         reply.text,
         results,
-        knownDays(figures, scope, catalogSyncedAt),
+        knownDays(figures, scope),
       );
-      if (!unverified.length) {
-        return answerOf(reply.text, figures, catalogSyncedAt);
-      }
+      if (!unverified.length) return answerOf(reply.text, figures, scope);
       if (rewritten) throw new UnverifiedAnswerError();
       rewritten = true;
       turns.push({ type: 'user', text: rewriteRequest(unverified) });
     }
     if (rewritten) throw new UnverifiedAnswerError();
     throw new ModelUnavailableError();
+  }
+
+  private async fix(scope: Scope, itemId: string) {
+    const { catalogSyncedAt } = await this.products.product(
+      scope.userId,
+      itemId,
+      scope.fallback,
+    );
+    const known = (await this.catalog.products(scope.userId)).find(
+      (product) => product.itemId === itemId,
+    );
+    if (!known) throw new ProductNotFoundError();
+    scope.product = { itemId, name: known.name };
+    scope.catalogSyncedAt = catalogSyncedAt;
+  }
+
+  private async find(scope: Scope, call: ToolCall): Promise<object> {
+    const { name } = call.arguments;
+    if (scope.product) {
+      return { error: 'o produto desta pergunta já foi definido' };
+    }
+    if (typeof name !== 'string' || !wordsOf(name).length) {
+      return { error: 'envie o nome do produto em "name"' };
+    }
+    const unwritten = unwrittenWords(name, scope.said);
+    if (unwritten.length) {
+      return {
+        error: `use só palavras que o lojista escreveu; não estão no texto dele: ${unwritten.join(', ')}`,
+      };
+    }
+    const active = (await this.catalog.products(scope.userId)).filter(
+      (product) => product.isActive,
+    );
+    const found = findByName(active, name);
+    if (found.length !== 1) {
+      return { error: 'não foi possível definir um produto com esse nome' };
+    }
+    await this.fix(scope, found[0].itemId);
+    return { product: found[0].name };
   }
 
   private requestedPeriod({ from, to }: Question, now: Date) {
@@ -118,8 +201,12 @@ export class AskProductQuestionUseCase {
     call: ToolCall,
     figures: Figure[],
   ): Promise<object> {
-    if (!TOOLS.some((tool) => tool.name === call.name)) {
+    if (!scope.tools.some((tool) => tool.name === call.name)) {
       return { error: 'ferramenta desconhecida' };
+    }
+    if (call.name === 'find_product') return this.find(scope, call);
+    if (!scope.product) {
+      return { error: 'defina o produto antes, com find_product' };
     }
     const dated = call.name !== 'unit_margin';
     const { from, to } = call.arguments;
@@ -136,6 +223,7 @@ export class AskProductQuestionUseCase {
     const data = await this.read(call.name, scope, period);
     figures.push({
       tool: call.name,
+      product: scope.product,
       from: dated ? period.from : null,
       to: dated ? period.to : null,
       data,
@@ -144,7 +232,7 @@ export class AskProductQuestionUseCase {
   }
 
   private async read(tool: string, scope: Scope, period: Period) {
-    const of = [scope.userId, scope.itemId, period] as const;
+    const of = [scope.userId, scope.product!.itemId, period] as const;
     if (tool === 'unit_margin') {
       return marginView(await this.products.unitMargin(...of));
     }
@@ -158,11 +246,8 @@ export class AskProductQuestionUseCase {
   }
 }
 
-function answerOf(
-  text: string,
-  figures: Figure[],
-  catalogSyncedAt: Date | null,
-) {
+function answerOf(text: string, figures: Figure[], scope: Scope) {
+  const { catalogSyncedAt, product, byName } = scope;
   const periods = periodsOf(figures);
   const complete = figures.every((figure) => figure.data.complete);
   const used = new Set(figures.map((figure) => figure.tool));
@@ -173,9 +258,12 @@ function answerOf(
     usedAds: used.has('ads_performance'),
     usedMargin: used.has('unit_margin'),
     catalogSyncedAt,
+    product: byName ? product!.name : undefined,
   });
   return {
+    type: 'answer' as const,
     answer: notes ? `${text}\n\n${notes}` : text,
+    product,
     periods,
     complete,
     catalogSyncedAt,
@@ -193,8 +281,7 @@ function periodsOf(figures: Figure[]) {
 
 function knownDays(
   figures: Figure[],
-  { fallback, now }: Scope,
-  catalogSyncedAt: Date | null,
+  { fallback, now, catalogSyncedAt }: Scope,
 ) {
   const days = [fallback, ...periodsOf(figures)].flatMap(daysOf);
   if (catalogSyncedAt) days.push(dayOf(catalogSyncedAt));

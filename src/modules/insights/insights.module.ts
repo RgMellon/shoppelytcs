@@ -1,19 +1,23 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ReadCatalogUseCase } from '../catalog/application/use-cases/read-catalog.use-case';
+import { CatalogModule } from '../catalog/catalog.module';
 import { ReadProductFiguresUseCase } from '../profitability/application/use-cases/read-product-figures.use-case';
 import { ProfitabilityModule } from '../profitability/profitability.module';
 import { AskProductQuestionUseCase } from './application/use-cases/ask-product-question.use-case';
 import { CHAT_MODEL, type ChatModel } from './domain/chat-model';
+import { PRODUCT_CATALOG, type ProductCatalog } from './domain/product-catalog';
 import {
   PRODUCT_FIGURES,
   type ProductFiguresReader,
 } from './domain/product-figures';
 import { GeminiChatModel } from './infra/gemini/gemini.chat-model';
+import { CatalogProductCatalog } from './infra/sources/catalog.product-catalog';
 import { ProfitabilityProductFiguresReader } from './infra/sources/profitability.product-figures.reader';
 import { InsightsController } from './interface/insights.controller';
 
 @Module({
-  imports: [ProfitabilityModule],
+  imports: [ProfitabilityModule, CatalogModule],
   controllers: [InsightsController],
   providers: [
     {
@@ -32,10 +36,19 @@ import { InsightsController } from './interface/insights.controller';
         new ProfitabilityProductFiguresReader(figures),
     },
     {
+      provide: PRODUCT_CATALOG,
+      inject: [ReadCatalogUseCase],
+      useFactory: (catalog: ReadCatalogUseCase) =>
+        new CatalogProductCatalog(catalog),
+    },
+    {
       provide: AskProductQuestionUseCase,
-      inject: [CHAT_MODEL, PRODUCT_FIGURES],
-      useFactory: (model: ChatModel, products: ProductFiguresReader) =>
-        new AskProductQuestionUseCase(model, products),
+      inject: [CHAT_MODEL, PRODUCT_FIGURES, PRODUCT_CATALOG],
+      useFactory: (
+        model: ChatModel,
+        products: ProductFiguresReader,
+        catalog: ProductCatalog,
+      ) => new AskProductQuestionUseCase(model, products, catalog),
     },
   ],
 })

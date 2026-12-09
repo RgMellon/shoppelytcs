@@ -2,8 +2,8 @@ import { dayOf } from '../../../common/calendar/sao-paulo-calendar';
 import { fullDay } from './format';
 import type { Period } from './period';
 
-export function instructions(period: Period, now: Date) {
-  return [
+export function instructions(period: Period, now: Date, pinned: boolean) {
+  const lines = [
     'Você ajuda um lojista da Shopee a entender um produto. Responda em português, curto e direto, em texto simples.',
     `Hoje é ${fullDay(dayOf(now))} (${dayOf(now)}).`,
     `Período padrão: ${period.from} a ${period.to}. Se o lojista disser um período, passe-o em "from" e "to"; "últimos N dias" são os N dias que terminam ontem.`,
@@ -14,7 +14,14 @@ export function instructions(period: Period, now: Date) {
     'Você pode sugerir um aumento pequeno de orçamento de ads, como teste e hipótese, somente quando "complete" for true.',
     'Quando "complete" for false, diga o que falta, não conclua se vale a pena e não sugira aumento.',
     'O sistema acrescenta ao fim da resposta o período e os avisos: não os repita.',
-  ].join('\n');
+  ];
+  if (!pinned) {
+    lines.push(
+      'O produto não está definido: chame find_product com o nome do produto, só com palavras que o lojista escreveu, antes das outras ferramentas. Numa pergunta de continuação, o produto é o do "Produto:" da resposta anterior. Uma pergunta é sobre um produto só.',
+      'Se o lojista não citar produto e o histórico também não, não chame ferramenta.',
+    );
+  }
+  return lines.join('\n');
 }
 
 export function rewriteRequest(unverified: string[]) {

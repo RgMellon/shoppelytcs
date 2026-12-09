@@ -32,6 +32,22 @@ const DATES = {
   },
 };
 
+export const FIND_PRODUCT: ToolDeclaration = {
+  name: 'find_product',
+  description:
+    'Acha o produto do lojista pelo nome. Chame antes das outras ferramentas, com só o nome do produto, usando palavras que o lojista escreveu.',
+  parameters: {
+    type: 'object',
+    properties: {
+      name: {
+        type: 'string',
+        description: 'Nome do produto, ou parte dele, como o lojista escreveu.',
+      },
+    },
+    required: ['name'],
+  },
+};
+
 export const TOOLS: ToolDeclaration[] = [
   {
     name: 'sales_and_profit',

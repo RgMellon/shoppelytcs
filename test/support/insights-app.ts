@@ -29,6 +29,22 @@ export const callTool = (name: string, args: object = {}): Answer => ({
   },
 });
 
+export const callTools = (...calls: [string, object?][]): Answer => ({
+  status: 200,
+  body: {
+    status: 'requires_action',
+    steps: [
+      { type: 'thought', signature: 'abc' },
+      ...calls.map(([name, args = {}]) => ({
+        type: 'function_call',
+        id: `call-${name}`,
+        name,
+        arguments: args,
+      })),
+    ],
+  },
+});
+
 export const say = (text: string): Answer => ({
   status: 200,
   body: {
@@ -84,5 +100,15 @@ export const ask = (
 ) =>
   request(app.getHttpServer())
     .post(`/insights/products/${itemId}/questions`)
+    .set('Authorization', bearer)
+    .send(body);
+
+export const askAny = (
+  app: INestApplication<Server>,
+  bearer: string,
+  body: object,
+) =>
+  request(app.getHttpServer())
+    .post('/insights/questions')
     .set('Authorization', bearer)
     .send(body);

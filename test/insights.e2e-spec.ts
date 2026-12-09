@@ -5,7 +5,14 @@ import type { App } from 'supertest/types';
 import { createApp, resetDatabase, resetThrottle, signUp } from './support/app';
 import { adDay } from './support/fake-ads';
 import { FakeShopee } from './support/fake-shopee';
-import { ask, callTool, FakeGemini, say } from './support/insights-app';
+import {
+  ask,
+  askAny,
+  callTool,
+  callTools,
+  FakeGemini,
+  say,
+} from './support/insights-app';
 import { ProfitabilityShop } from './support/profitability-app';
 
 describe('Questions about a product (e2e)', () => {
@@ -366,5 +373,209 @@ describe('Questions about a product (e2e)', () => {
     }
 
     await ask(app, bearer, question).expect(429);
+  });
+
+  describe('naming the product in the question', () => {
+    const named = { question: 'quanto o vaso vendeu?' };
+
+    it('finds the product by name and says which one it is', async () => {
+      const { bearer } = await world.synced();
+      gemini.reset(
+        callTool('find_product', { name: 'VASO', itemId: '999' }),
+        callTool('sales_and_profit'),
+        say('Vendeu 10 unidades.'),
+      );
+
+      const response = await askAny(app, bearer, named).expect(200);
+
+      const body = response.body as { answer: string };
+      expect(response.body).toMatchObject({
+        type: 'answer',
+        product: { itemId: '100', name: 'Vaso' },
+        figures: [{ tool: 'sales_and_profit', product: { itemId: '100' } }],
+      });
+      expect(body.answer).toMatch(/\nProduto: Vaso\.$/);
+      expect(gemini.requests[0].tools.map((tool) => tool.name)).toContain(
+        'find_product',
+      );
+      expect(gemini.results(1)).toEqual([{ product: 'Vaso' }]);
+    });
+
+    it('keeps the product fixed when the id is sent', async () => {
+      const { bearer } = await world.synced();
+      const answers = [callTool('sales_and_profit'), say('Vendeu 10.')];
+      gemini.reset(...answers);
+      const piece = await ask(app, bearer, named).expect(200);
+      gemini.reset(...answers);
+
+      const sent = await askAny(app, bearer, {
+        ...named,
+        itemId: '100',
+      }).expect(200);
+
+      for (const response of [piece, sent]) {
+        const body = response.body as { answer: string };
+        expect(response.body).toMatchObject({
+          type: 'answer',
+          product: { itemId: '100', name: 'Vaso' },
+        });
+        expect(body.answer).not.toContain('Produto:');
+      }
+      expect(gemini.requests[0].tools.map((tool) => tool.name)).not.toContain(
+        'find_product',
+      );
+      expect(gemini.requests[0].system_instruction).not.toContain(
+        'find_product',
+      );
+    });
+
+    it('refuses an id from another account without calling the model', async () => {
+      await world.synced();
+      const stranger = await signUp(app, 'bia@loja.com');
+
+      const response = await askAny(app, stranger.bearer, {
+        ...named,
+        itemId: '100',
+      }).expect(404);
+      await askAny(app, '', named).expect(401);
+
+      expect(response.body).toMatchObject({ code: 'product_not_found' });
+      expect(gemini.requests).toEqual([]);
+    });
+
+    it.each([['0'], ['abc'], ['9223372036854775808'], [100]])(
+      'refuses the id %j with 400',
+      async (itemId) => {
+        const { bearer } = await world.synced();
+
+        await askAny(app, bearer, { ...named, itemId }).expect(400);
+
+        expect(gemini.requests).toEqual([]);
+      },
+    );
+
+    it('refuses a second product and an empty name', async () => {
+      const { bearer } = await world.synced();
+      gemini.reset(
+        callTool('find_product', { name: '  ' }),
+        callTool('find_product', { name: 'vaso' }),
+        callTool('find_product', { name: 'vaso' }),
+        callTool('sales_and_profit'),
+        say('Vendeu 10 unidades.'),
+      );
+
+      await askAny(app, bearer, named).expect(200);
+
+      expect(gemini.results(1)).toEqual([
+        { error: expect.stringContaining('name') as string },
+      ]);
+      expect(gemini.results(3)[2]).toEqual({
+        error: expect.stringContaining('já foi definido') as string,
+      });
+    });
+
+    it('runs find_product before the other tools of the same reply', async () => {
+      const { bearer } = await world.synced();
+      gemini.reset(
+        callTools(['sales_and_profit'], ['find_product', { name: 'vaso' }]),
+        say('Vendeu 10 unidades.'),
+      );
+
+      const response = await askAny(app, bearer, named).expect(200);
+
+      expect(response.body).toMatchObject({
+        figures: [
+          { tool: 'sales_and_profit', data: { total: { units: '10' } } },
+        ],
+      });
+      expect(gemini.results()).toEqual([
+        { period: expect.anything() as object, ...gemini.results()[0] },
+        { product: 'Vaso' },
+      ]);
+    });
+
+    it('refuses a number tool before the product is known', async () => {
+      const { bearer } = await world.synced();
+      gemini.reset(callTool('sales_and_profit'), say('Vendeu 10 unidades.'));
+
+      await askAny(app, bearer, named).expect(502);
+
+      expect(gemini.results()).toEqual([
+        { error: expect.stringContaining('find_product') as string },
+      ]);
+    });
+
+    it('accepts a number that only the product name has', async () => {
+      world.catalog.products[0].name = 'Vaso 3 em 1';
+      const { bearer } = await world.synced();
+      gemini.reset(
+        callTool('find_product', { name: 'vaso 3' }),
+        callTool('sales_and_profit'),
+        say('O Vaso 3 em 1 vendeu 10 unidades.'),
+      );
+
+      await askAny(app, bearer, { question: 'e o vaso 3 em 1?' }).expect(200);
+    });
+
+    it('only accepts words the owner wrote or the history has', async () => {
+      const { bearer } = await world.synced();
+      gemini.reset(
+        callTool('find_product', { name: 'vaso pro' }),
+        callTool('find_product', { name: 'vaso' }),
+        callTool('sales_and_profit'),
+        say('Vendeu 10 unidades.'),
+      );
+
+      await askAny(app, bearer, {
+        question: 'e os gastos?',
+        history: [{ question: 'como está o vaso?', answer: 'Bem.' }],
+      }).expect(200);
+
+      expect(gemini.results(1)).toEqual([
+        { error: expect.stringContaining('pro') as string },
+      ]);
+    });
+
+    it('takes the product from the history in a follow-up', async () => {
+      const { bearer } = await world.synced();
+      gemini.reset(
+        callTool('find_product', { name: 'vaso' }),
+        callTool('sales_and_profit'),
+        say('Vendeu 10 unidades.'),
+      );
+
+      const response = await askAny(app, bearer, {
+        question: 'e os gastos?',
+        history: [
+          { question: 'como está o vaso?', answer: 'Bem.\nProduto: Vaso.' },
+        ],
+      }).expect(200);
+
+      expect(response.body).toMatchObject({ product: { name: 'Vaso' } });
+    });
+
+    it('allows six calls by name and five with the id', async () => {
+      const { bearer } = await world.synced();
+      const loop = () =>
+        Array.from({ length: 7 }, () =>
+          callTool('find_product', { name: 'vaso' }),
+        );
+      gemini.reset(...loop());
+      await askAny(app, bearer, named).expect(502);
+      expect(gemini.requests).toHaveLength(6);
+
+      gemini.reset(...loop());
+      await askAny(app, bearer, { ...named, itemId: '100' }).expect(502);
+      expect(gemini.requests).toHaveLength(5);
+    });
+
+    it('shares one limit of ten questions between the two routes', async () => {
+      const { bearer } = await world.synced();
+      for (let asked = 0; asked < 10; asked++) {
+        await ask(app, bearer, named).expect(502);
+      }
+
+      await askAny(app, bearer, named).expect(429);
+    });
   });
 });
