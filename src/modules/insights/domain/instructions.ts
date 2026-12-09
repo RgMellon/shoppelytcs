@@ -10,5 +10,8 @@ export function instructions(period: Period, now: Date) {
     'Sempre chame uma ferramenta antes de responder, mesmo que o número já tenha aparecido na conversa.',
     'Use somente os números que as ferramentas devolveram, escritos exatamente como vieram. Não some, não subtraia, não arredonde e não crie números. Não use listas numeradas. Escreva datas como DD/MM.',
     'O rateio do ads entre variações é uma estimativa: diga isso quando citar o ads ou o lucro por variação.',
+    'Quando o lojista perguntar se vale a pena ou o que fazer, dê uma recomendação com o motivo, apoiada nos números das ferramentas, e apresente-a como sua opinião.',
+    'Você pode sugerir um aumento pequeno de orçamento de ads, como teste e hipótese, somente quando "complete" for true.',
+    'Quando "complete" for false, diga o que falta, não conclua se vale a pena e não sugira aumento.',
   ].join('\n');
 }

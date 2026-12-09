@@ -1,11 +1,15 @@
 import type { ToolDeclaration } from './chat-model';
-import { count, fullDay, money, percentage } from './format';
+import { count, decimal, fullDay, money, percentage, shortDay } from './format';
 import { lengthOf, MAX_DAYS, type Period } from './period';
 import type {
+  AdNumbers,
+  AdsPerformance,
   Completeness,
   MissingReason,
   ProfitLine,
   SalesAndProfit,
+  SellingPrices,
+  UnitMargin,
 } from './product-figures';
 
 const REASONS: Record<MissingReason, string> = {
@@ -35,6 +39,24 @@ export const TOOLS: ToolDeclaration[] = [
       'Vendas, receita, taxa da Shopee, custo de produção, ads, lucro e margem do produto, por variação e no total, e o ads da loja inteira.',
     parameters: DATES,
   },
+  {
+    name: 'unit_margin',
+    description:
+      'Quanto sobra por venda de cada variação no preço atual, antes do ads, com preço, preço cheio, taxa, custo e estoque.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'ads_performance',
+    description:
+      'Desempenho do ads do produto: gasto, pedidos e vendas diretas, ROAS, ROAS de equilíbrio, custo por pedido direto, vendas necessárias sem ads para o mesmo lucro, números por dia e estoque.',
+    parameters: DATES,
+  },
+  {
+    name: 'selling_prices',
+    description:
+      'Preços praticados no período por variação, com a promoção, o preço cheio e as unidades.',
+    parameters: DATES,
+  },
 ];
 
 export function periodView(period: Period) {
@@ -62,6 +84,67 @@ export function salesView(figures: SalesAndProfit) {
     shopAds: money(figures.shopAds),
     productAds: money(figures.productAds),
   };
+}
+
+export function marginView({ variants, ...figures }: UnitMargin) {
+  return {
+    ...status(figures),
+    variants: variants.map((variant) => ({
+      name: variant.name,
+      currentPrice: money(variant.price),
+      fullPrice: money(variant.originalPrice),
+      shopeeFee: money(variant.fee),
+      unitCost: money(variant.unitCost),
+      leftPerSaleBeforeAds: money(variant.margin),
+      stock: count(variant.stock),
+    })),
+  };
+}
+
+export function adsView(figures: AdsPerformance) {
+  return {
+    ...status(figures),
+    ...adNumbers(figures),
+    roas: ratioView(figures.roas),
+    breakEvenRoas: ratioView(figures.breakEvenRoas),
+    costPerDirectOrder: money(figures.costPerDirectOrder),
+    salesNeededWithoutAds: count(figures.salesNeededWithoutAds),
+    days: figures.days.map((day) => ({
+      date: shortDay(day.date),
+      ...adNumbers(day),
+    })),
+    stock: figures.stock.map(({ name, stock }) => ({
+      name,
+      stock: count(stock),
+    })),
+  };
+}
+
+export function pricesView({ variants, ...figures }: SellingPrices) {
+  return {
+    ...status(figures),
+    variants: variants.map(({ name, prices }) => ({
+      name,
+      prices: prices.map((sold) => ({
+        price: money(sold.price),
+        fullPrice: money(sold.originalPrice),
+        promotion: sold.promotion ?? 'sem promoção',
+        units: count(sold.units),
+      })),
+    })),
+  };
+}
+
+function adNumbers({ expense, directOrders, directSales }: AdNumbers) {
+  return {
+    expense: money(expense),
+    directOrders: count(directOrders),
+    directSales: money(directSales),
+  };
+}
+
+function ratioView(value: number | null) {
+  return value === null ? null : decimal(value, 2);
 }
 
 function lineView(line: ProfitLine) {

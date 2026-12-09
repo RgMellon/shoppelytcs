@@ -4,7 +4,14 @@ import type { ChatModel, ToolCall, Turn } from '../../domain/chat-model';
 import { instructions } from '../../domain/instructions';
 import { defaultPeriod, type Period, periodOf } from '../../domain/period';
 import type { ProductFiguresReader } from '../../domain/product-figures';
-import { periodView, salesView, TOOLS } from '../../domain/tools';
+import {
+  adsView,
+  marginView,
+  periodView,
+  pricesView,
+  salesView,
+  TOOLS,
+} from '../../domain/tools';
 
 const MAX_MODEL_CALLS = 5;
 
@@ -84,7 +91,7 @@ export class AskProductQuestionUseCase {
     }
     const { from, to } = call.arguments;
     const period =
-      from === undefined && to === undefined
+      call.name === 'unit_margin' || (from === undefined && to === undefined)
         ? scope.fallback
         : periodOf(from, to, scope.now);
     if (!period) {
@@ -93,11 +100,31 @@ export class AskProductQuestionUseCase {
           'período inválido: envie from e to em AAAA-MM-DD, até ontem, com no máximo 90 dias',
       };
     }
-    const data = salesView(
-      await this.products.salesAndProfit(scope.userId, scope.itemId, period),
-    );
+    const data = await this.read(call.name, scope, period);
+    if (call.name === 'unit_margin') {
+      figures.push({ tool: call.name, from: null, to: null, data });
+      return data;
+    }
     figures.push({ tool: call.name, ...period, data });
     return { period: periodView(period), ...data };
+  }
+
+  private async read(
+    tool: string,
+    { userId, itemId }: { userId: string; itemId: string },
+    period: Period,
+  ) {
+    const of = [userId, itemId, period] as const;
+    if (tool === 'unit_margin') {
+      return marginView(await this.products.unitMargin(...of));
+    }
+    if (tool === 'ads_performance') {
+      return adsView(await this.products.adsPerformance(...of));
+    }
+    if (tool === 'selling_prices') {
+      return pricesView(await this.products.sellingPrices(...of));
+    }
+    return salesView(await this.products.salesAndProfit(...of));
   }
 }
 

@@ -36,6 +36,45 @@ export interface SalesAndProfit extends Completeness {
   productAds: number;
 }
 
+export interface UnitMargin extends Completeness {
+  variants: {
+    name: string | null;
+    price: number | null;
+    originalPrice: number | null;
+    fee: number | null;
+    unitCost: number | null;
+    margin: number | null;
+    stock: number;
+  }[];
+}
+
+export interface AdNumbers {
+  expense: number;
+  directOrders: number;
+  directSales: number;
+}
+
+export interface AdsPerformance extends Completeness, AdNumbers {
+  roas: number | null;
+  breakEvenRoas: number | null;
+  costPerDirectOrder: number | null;
+  salesNeededWithoutAds: number | null;
+  days: (AdNumbers & { date: string })[];
+  stock: { name: string | null; stock: number }[];
+}
+
+export interface SellingPrices extends Completeness {
+  variants: {
+    name: string | null;
+    prices: {
+      price: number;
+      originalPrice: number | null;
+      promotion: string | null;
+      units: number;
+    }[];
+  }[];
+}
+
 export interface ProductFiguresReader {
   product(
     userId: string,
@@ -47,4 +86,19 @@ export interface ProductFiguresReader {
     itemId: string,
     period: Period,
   ): Promise<SalesAndProfit>;
+  unitMargin(
+    userId: string,
+    itemId: string,
+    period: Period,
+  ): Promise<UnitMargin>;
+  adsPerformance(
+    userId: string,
+    itemId: string,
+    period: Period,
+  ): Promise<AdsPerformance>;
+  sellingPrices(
+    userId: string,
+    itemId: string,
+    period: Period,
+  ): Promise<SellingPrices>;
 }

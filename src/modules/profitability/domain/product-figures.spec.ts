@@ -7,7 +7,13 @@ import {
   shop,
   variant,
 } from '../../../../test/support/profitability-data';
-import { salesAndProfit, splitByUnits } from './product-figures';
+import {
+  adsPerformance,
+  salesAndProfit,
+  sellingPrices,
+  splitByUnits,
+  unitMargin,
+} from './product-figures';
 
 const WEEK = { from: dayBack(7), to: dayBack(1) };
 
@@ -110,5 +116,81 @@ describe('salesAndProfit', () => {
     expect(
       salesAndProfit(shop({ coveredBack: 30 }), product(), month),
     ).toMatchObject({ complete: true });
+  });
+});
+
+describe('unitMargin', () => {
+  it('takes the tier fee and the unit cost off the current price', () => {
+    const listed = product({
+      variants: [
+        variant(),
+        variant({ modelId: '12', price: 90 }),
+        variant({ modelId: '13', price: null }),
+        variant({ modelId: '14', isActive: false }),
+      ],
+    });
+
+    expect(unitMargin(listed)).toMatchObject({
+      complete: false,
+      reasons: ['missing_price'],
+      variants: [
+        { price: 50, fee: 14.5, unitCost: 7.5, margin: 28 },
+        { price: 90, fee: 28.6, margin: 53.9 },
+        { price: null, fee: null, margin: null },
+      ],
+    });
+    expect(unitMargin(listed).variants).toHaveLength(3);
+  });
+});
+
+describe('adsPerformance', () => {
+  it('computes the ads ratios and the sales needed without ads', () => {
+    expect(adsPerformance(shop(), product(), WEEK)).toMatchObject({
+      complete: true,
+      expense: 80,
+      directOrders: 2,
+      directSales: 160,
+      roas: 2,
+      breakEvenRoas: 1.7857,
+      costPerDirectOrder: 40,
+      salesNeededWithoutAds: 8,
+      days: [{ date: dayBack(2), expense: 80, directOrders: 2 }],
+      stock: [{ name: 'Azul', stock: 5 }],
+    });
+  });
+
+  it.each([
+    ['nothing sold', shop({ items: [] })],
+    [
+      'the product lost money',
+      shop({ campaigns: [campaign({ days: [adDay(2, { expense: 900 })] })] }),
+    ],
+    ['each sale loses money', shop({ items: [sale({ price: 5 })] })],
+  ])('needs no count of sales when %s', (_, data) => {
+    expect(
+      adsPerformance(data, product(), WEEK).salesNeededWithoutAds,
+    ).toBeNull();
+  });
+});
+
+describe('sellingPrices', () => {
+  it('groups by variant, price and promotion', () => {
+    const items = [
+      sale({ quantity: 2, price: 40, promotionType: 'flash_sale' }),
+      sale({ quantity: 1, price: 40, promotionType: 'flash_sale' }),
+      sale({ quantity: 1, price: 45 }),
+      sale({ quantity: 1, price: 0 }),
+      sale({ itemId: '999', price: 10 }),
+    ];
+
+    expect(sellingPrices(shop({ items }), product(), WEEK).variants).toEqual([
+      {
+        name: 'Azul',
+        prices: [
+          { price: 40, originalPrice: 60, promotion: 'flash_sale', units: 3 },
+          { price: 45, originalPrice: 60, promotion: null, units: 1 },
+        ],
+      },
+    ]);
   });
 });

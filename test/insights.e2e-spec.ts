@@ -115,4 +115,45 @@ describe('Questions about a product (e2e)', () => {
 
     expect(gemini.requests).toEqual([]);
   });
+
+  it('answers about margin, ads and prices', async () => {
+    const { bearer } = await world.synced();
+    gemini.reset(
+      callTool('unit_margin'),
+      callTool('ads_performance'),
+      callTool('selling_prices'),
+      say('Sobra R$ 28,00 por venda; o ROAS é 2,00.'),
+    );
+
+    const response = await ask(app, bearer, {
+      question: 'vale a pena?',
+    }).expect(200);
+
+    expect(response.body).toMatchObject({
+      periods: [lastWeek],
+      figures: [
+        {
+          tool: 'unit_margin',
+          from: null,
+          to: null,
+          data: { variants: [{ leftPerSaleBeforeAds: 'R$ 28,00' }] },
+        },
+        {
+          tool: 'ads_performance',
+          data: { roas: '2,00', costPerDirectOrder: 'R$ 40,00' },
+        },
+        {
+          tool: 'selling_prices',
+          data: {
+            variants: [
+              { prices: [{ price: 'R$ 50,00', fullPrice: 'R$ 55,00' }] },
+            ],
+          },
+        },
+      ],
+    });
+    expect(gemini.requests[0].system_instruction).toContain(
+      'apresente-a como sua opinião',
+    );
+  });
 });
