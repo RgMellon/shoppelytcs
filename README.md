@@ -85,7 +85,7 @@ Campos do custo: `filamentGrams` e `filamentPricePerKg` (enviados juntos), `ener
 
 ### Perguntar sobre um produto
 
-`POST /insights/products/{itemId}/questions` responde em texto sobre vendas, ads, lucro, sobra por venda e preços. Precisa de `GEMINI_API_KEY` no `.env` (opcional: sem ela só essa rota responde 503). Regras e diagramas em [docs/insights-fluxo.md](docs/insights-fluxo.md); contrato para o front em [docs/front-chat-contrato.md](docs/front-chat-contrato.md).
+`POST /insights/products/{itemId}/questions` (produto na URL) e `POST /insights/questions` (produto pelo nome) respondem em texto sobre vendas, ads, lucro, sobra por venda e preços. Precisa de `GEMINI_API_KEY` no `.env` (opcional: sem ela só essa rota responde 503). Regras e diagramas em [docs/insights-fluxo.md](docs/insights-fluxo.md); contrato para o front em [docs/front-chat-contrato.md](docs/front-chat-contrato.md).
 
 ### Banco de dados
 

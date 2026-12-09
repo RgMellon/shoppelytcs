@@ -1,6 +1,7 @@
 # Prompt para o front: chat de um produto
 
-**Situação:** a rota **existe** na API. Este é o contrato como foi construído.
+**Situação:** as duas rotas **existem** na API. Este é o contrato como foi construído. A rota com o produto
+na URL não mudou; a rota nova, para o chat da home, está na seção "Chat da home: perguntar pelo nome".
 
 ---
 
@@ -12,6 +13,9 @@ aumento o ads ou paro?"). Siga o visual e os componentes que o app já tem.
 
 Na tela do produto, um botão "Perguntar sobre este produto" abre o chat. Cada conversa é sobre um
 produto só: ao trocar de produto, comece uma conversa nova.
+
+Todas as respostas `200` das duas rotas trazem `type` e `product`, e cada item de `figures` traz
+`product`. Quem já consome só a rota com o produto na URL pode ignorar os campos novos.
 
 ## Chamada
 
@@ -180,13 +184,62 @@ quer dizer que houve gasto sem nenhuma venda; nesse caso o ads aparece só no to
 `promotion` é o código que a Shopee manda (por exemplo `flash_sale`) ou `"sem promoção"`. Só aparecem
 as variações que venderam no período.
 
+## Chat da home: perguntar pelo nome
+
+`POST /insights/questions`, com `Authorization: Bearer <token>`. O corpo é o mesmo da rota acima, mais
+`itemId` opcional (texto, id da Shopee). Sem `itemId`, o lojista escreve o nome do produto na própria
+pergunta ("como está a saboneteira xpto?") e a API acha o produto.
+
+A resposta `200` tem `type`:
+
+| `type` | O que fazer |
+| --- | --- |
+| `answer` | como a rota acima; `product` diz de qual produto é, e o texto termina com `Produto: <nome>.` |
+| `choose_product` | mostrar `answer` e os `candidates` como botões; ao clicar, **reenviar a mesma pergunta** com o `itemId` do candidato |
+
+```json
+{
+  "type": "choose_product",
+  "reason": "ambiguous",
+  "answer": "Encontrei 2 produtos com esse nome. Qual deles?",
+  "candidates": [
+    { "itemId": "101", "name": "Saboneteira XPTO" },
+    { "itemId": "102", "name": "Saboneteira XPTO" }
+  ],
+  "total": 2
+}
+```
+
+| `reason` | Quando | `candidates` |
+| --- | --- | --- |
+| `ambiguous` | dois ou mais produtos têm o nome | até 10; `total` é quantos foram achados |
+| `not_found` | nenhum produto tem o nome | até 5 com ao menos uma palavra parecida, ou vazia |
+| `unspecified` | a pergunta não diz de qual produto é | vazia; `answer` pergunta "Sobre qual produto é a pergunta?" |
+
+- Só produtos ativos entram na busca.
+- Não guarde o produto na conversa: a cada pergunta a API acha o produto de novo, pelo nome, e nas
+  perguntas de continuação ("e os gastos?") ela o pega do `history`. Por isso envie sempre o `history`
+  completo, com as `answer` como vieram, inclusive a linha `Produto:`.
+- Dá para trocar de produto na mesma conversa ("e a escova de dentes XYZ?"). Cada pergunta é sobre um
+  produto só.
+- Se o lojista citar uma variação ("só a azul"), a resposta traz essa variação e o total do produto
+  inteiro. Sem citar, vêm todas.
+- `itemId` enviado fixa o produto só naquela pergunta e dispensa a busca; a resposta traz `product` e a
+  linha `Produto:` do mesmo jeito. Use-o ao reenviar a pergunta depois de uma escolha.
+- Dois produtos com o mesmo nome exato não se distinguem pelo nome: se o lojista continuar a conversa
+  sobre um deles, a API pede a escolha de novo, a menos que o front reenvie o `itemId` da escolha.
+- Esta rota gasta uma chamada a mais ao modelo por pergunta; o limite de 10 perguntas por minuto vale
+  para as duas rotas juntas.
+- Um `choose_product` não entra no `history`: não é uma resposta sobre dados. Ao reenviar, mande o
+  mesmo `history` de antes.
+
 ## Conversa
 
 - A API **não guarda nada**. O front mantém as mensagens em memória e envia as anteriores em
   `history`.
 - Envie só as 10 trocas mais recentes. Se uma `answer` passar de 4000 caracteres, corte antes de
   enviar.
-- Só entram em `history` as perguntas que receberam resposta `200`.
+- Só entram em `history` as perguntas que receberam resposta `200` com `type` igual a `answer`.
 - Ao recarregar a página, a conversa some. Isso é esperado nesta versão; avise na tela.
 - Um botão "Nova conversa" limpa o histórico.
 
@@ -210,13 +263,14 @@ as variações que venderam no período.
 | --- | --- | --- |
 | 400 | `invalid_period` nas regras de data; sem `code` nos demais campos | "Confira a pergunta e o período." |
 | 401 | - | mesmo tratamento de sessão expirada do resto do app |
-| 404 | `product_not_found` | "Produto não encontrado." |
-| 429 | - | "Muitas perguntas seguidas. Espere um minuto." (limite de 10 por minuto) |
+| 400 | - | `itemId` fora do formato da Shopee, na rota nova |
+| 404 | `product_not_found` | "Produto não encontrado." (com `itemId`) |
+| 429 | - | "Muitas perguntas seguidas. Espere um minuto." (limite de 10 por minuto, somando as duas rotas) |
 | 502 | `unverified_answer` | "Não consegui conferir os números dessa resposta. Tente perguntar de outro jeito." |
 | 502 | `model_unavailable` | "O assistente não respondeu. Tente de novo." |
 | 503 | `model_not_configured` | "O assistente não está configurado." |
 
 ## Fora desta versão
 
-Conversa salva, perguntas sobre a loja inteira, simulação de preço ("e se eu vender a R$ 50?") e
+Conversa salva, perguntas sobre a loja inteira, comparar dois produtos na mesma pergunta, simulação de preço ("e se eu vender a R$ 50?") e
 alertas automáticos. A tela não deve prometer nada disso.

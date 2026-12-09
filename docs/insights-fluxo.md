@@ -1,6 +1,7 @@
 # Conversa sobre um produto
 
-`POST /insights/products/:itemId/questions` recebe uma pergunta e devolve texto. O modelo (Gemini)
+`POST /insights/products/:itemId/questions` (produto na URL) e `POST /insights/questions` (produto pelo
+nome, `itemId` opcional no corpo) recebem uma pergunta e devolvem texto. O modelo (Gemini)
 escolhe quais dados consultar, escreve e opina. **Todo número é calculado pelo sistema** e conferido
 antes de sair. Nada é gravado. Os valores deste documento são inventados.
 
@@ -15,7 +16,7 @@ sequenceDiagram
     participant G as Gemini
     participant P as profitability
     C->>I: pergunta, histórico, datas
-    I->>P: o produto é deste usuário?
+    I->>P: o produto é deste usuário? (com itemId)
     I->>G: pergunta e ferramentas
     G-->>I: pede uma ferramenta
     I->>P: calcula
@@ -25,6 +26,46 @@ sequenceDiagram
     I->>I: confere os números e põe os avisos
     I-->>C: answer, periods, complete, catalogSyncedAt, figures
 ```
+
+## Achar o produto pelo nome
+
+Só na rota `POST /insights/questions` sem `itemId`. O modelo recebe a ferramenta `find_product(name)` e
+só informa texto. A busca é feita pelo sistema, nos produtos ativos do usuário.
+
+```mermaid
+flowchart TD
+    A["pergunta sem itemId"] --> B["o modelo pede find_product(name)"]
+    B --> C{"name só tem palavras da pergunta ou do histórico?"}
+    C -- não --> E["erro para o modelo"]
+    C -- sim --> D{"quantos produtos contêm todas as palavras?"}
+    D -- um --> F["fixa o produto e segue para as ferramentas de números"]
+    D -- dois ou mais --> G["200 choose_product, ambiguous, até 10 candidatos"]
+    D -- nenhum --> H["200 choose_product, not_found, até 5 sugestões"]
+    A --> I{"o modelo respondeu sem ferramenta?"}
+    I -- sim --> J["200 choose_product, unspecified"]
+    G --> K["o front reenvia a pergunta com o itemId escolhido"]
+    H --> K
+```
+
+| Regra | Exemplo |
+| --- | --- |
+| A busca ignora maiúsculas, acentos e pontuação, e a palavra pode estar no meio do nome | "xpto" acha "Saboneteira XPTÓ" |
+| Resolve só quando exatamente um produto contém todas as palavras | "escova" com "Escova" e "Escova Dupla" pede a escolha |
+| Produto inativo não entra | produto que saiu da Shopee não é achado pelo nome |
+| Com `itemId` não há busca: o produto é o dele, só nessa pergunta | a escolha de um candidato |
+| Dois produtos com o mesmo nome exato não se separam pelo nome: cada pergunta de continuação pede a escolha de novo, a menos que o front reenvie o `itemId` | duas "Saboneteira XPTO" |
+| Na rota nova, o texto termina com `Produto: <nome>.`, também quando o `itemId` veio da escolha de um candidato; a rota com o produto na URL não traz a linha | "Produto: Saboneteira XPTÓ." |
+| Cada pergunta acha o produto de novo; na continuação o nome vem do `history` | "e os gastos?" depois de uma resposta com `Produto:` |
+| Uma pergunta resolve um produto só | outro `find_product` na mesma pergunta recebe erro |
+
+Os candidatos nunca vão ao modelo: só o nome do produto resolvido volta a ele.
+
+### Variação
+
+`sales_and_profit`, `unit_margin` e `selling_prices` aceitam `variant`. Sem ele, vêm todas as variações.
+Com ele, vêm as que contêm todas as palavras, e `total`, `shopAds` e `productAds` continuam sendo do
+produto inteiro. Se nenhuma casa, o modelo recebe os nomes das variações. `ads_performance` não tem
+`variant`: o ads é do produto.
 
 ## Qual período vale
 
@@ -113,6 +154,7 @@ O sistema acrescenta ao fim do texto, nesta ordem:
 | Dados incompletos, com o motivo | `complete` falso |
 | Ressalva de que parte das vendas aconteceria sem o anúncio | usou `ads_performance` |
 | Data do catálogo | usou `unit_margin` |
+| `Produto: <nome>.` | rota nova, com ou sem `itemId` |
 
 `complete` fica falso quando: pedidos ou ads não estão sincronizados em todo o período, há pedido que
 falhou, há item de combo com preço zero, falta custo ou falta preço. Nesse caso o modelo é instruído a
@@ -122,11 +164,13 @@ não concluir nem sugerir aumento de ads.
 
 | Situação | Resposta |
 | --- | --- |
-| produto de outra conta | 404, sem chamar o modelo |
+| `itemId` de outra conta | 404, sem chamar o modelo |
+| `itemId` inválido | 400 |
+| nome com dois ou mais produtos, nenhum, ou pergunta sem produto | 200 `choose_product`, sem chamar o modelo de novo |
 | pergunta vazia ou acima de 500; histórico acima de 10 trocas; datas inválidas | 400 |
-| mais de 10 perguntas por minuto | 429 |
+| mais de 10 perguntas por minuto, somando as duas rotas | 429 |
 | número não conferido | 502 `unverified_answer` |
-| Gemini com erro, bloqueio, texto vazio, mais de 30 s por chamada, ou mais de 5 chamadas | 502 `model_unavailable` |
+| Gemini com erro, bloqueio, texto vazio, mais de 30 s por chamada, ou mais de 5 chamadas (6 sem `itemId`) | 502 `model_unavailable` |
 | sem `GEMINI_API_KEY` | 503 `model_not_configured` |
 
 ## O que sai para o Google
@@ -139,10 +183,11 @@ chamada leva `store: false`.
 
 | Regra | Arquivo |
 | --- | --- |
-| rota e validação | `src/modules/insights/interface/` |
+| rotas, validação e limite | `src/modules/insights/interface/` |
 | laço com o modelo | `src/modules/insights/application/use-cases/ask-product-question.use-case.ts` |
-| conferência, avisos, período, instruções, formato | `src/modules/insights/domain/` |
+| conferência, avisos, período, instruções, formato, busca por nome (`product-match.ts`), variação (`variant-pick.ts`) | `src/modules/insights/domain/` |
+| produtos do usuário, pela consulta do catalog | `src/modules/insights/infra/sources/catalog.product-catalog.ts` |
 | Gemini | `src/modules/insights/infra/gemini/gemini.chat-model.ts` |
 | contas das quatro ferramentas | `src/modules/profitability/domain/product-figures.ts` |
 
-Decisões: [ADR-025](adrs/ADR-025-modulo-insights.md) e [ADR-026](adrs/ADR-026-modelo-atras-de-porta.md).
+Decisões: [ADR-025](adrs/ADR-025-modulo-insights.md), [ADR-026](adrs/ADR-026-modelo-atras-de-porta.md) e [ADR-027](adrs/ADR-027-chat-por-nome-do-produto.md).
