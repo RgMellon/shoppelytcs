@@ -36,6 +36,7 @@ import {
   salesView,
   TOOLS,
 } from '../../domain/tools';
+import { pickVariants } from '../../domain/variant-pick';
 import { unverifiedNumbers } from '../../domain/verification';
 
 const MAX_MODEL_CALLS = 5;
@@ -238,7 +239,8 @@ export class AskProductQuestionUseCase {
           'período inválido: envie from e to em AAAA-MM-DD, até ontem, com no máximo 90 dias',
       };
     }
-    const data = await this.read(call.name, scope, period);
+    const data = await this.read(call.name, scope, period, call.arguments);
+    if ('error' in data) return data;
     figures.push({
       tool: call.name,
       product: scope.product,
@@ -249,18 +251,32 @@ export class AskProductQuestionUseCase {
     return dated ? { period: periodView(period), ...data } : data;
   }
 
-  private async read(tool: string, scope: Scope, period: Period) {
+  private async read(
+    tool: string,
+    scope: Scope,
+    period: Period,
+    { variant }: Record<string, unknown>,
+  ) {
     const of = [scope.userId, scope.product!.itemId, period] as const;
     if (tool === 'unit_margin') {
-      return marginView(await this.products.unitMargin(...of));
+      const figures = await this.products.unitMargin(...of);
+      const picked = pickVariants(figures.variants, variant);
+      if ('error' in picked) return picked;
+      return marginView({ ...figures, variants: picked.variants });
     }
     if (tool === 'ads_performance') {
       return adsView(await this.products.adsPerformance(...of));
     }
     if (tool === 'selling_prices') {
-      return pricesView(await this.products.sellingPrices(...of));
+      const figures = await this.products.sellingPrices(...of);
+      const picked = pickVariants(figures.variants, variant);
+      if ('error' in picked) return picked;
+      return pricesView({ ...figures, variants: picked.variants });
     }
-    return salesView(await this.products.salesAndProfit(...of));
+    const figures = await this.products.salesAndProfit(...of);
+    const picked = pickVariants(figures.variants, variant);
+    if ('error' in picked) return picked;
+    return salesView({ ...figures, variants: picked.variants });
   }
 }
 

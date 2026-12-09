@@ -32,6 +32,14 @@ const DATES = {
   },
 };
 
+const VARIANT = {
+  variant: {
+    type: 'string',
+    description:
+      'Nome da variação, só se o lojista citou uma. Sem ela, vêm todas.',
+  },
+};
+
 export const FIND_PRODUCT: ToolDeclaration = {
   name: 'find_product',
   description:
@@ -53,13 +61,13 @@ export const TOOLS: ToolDeclaration[] = [
     name: 'sales_and_profit',
     description:
       'Vendas, receita, taxa da Shopee, custo de produção, ads, lucro e margem do produto, por variação e no total, e o ads da loja inteira.',
-    parameters: DATES,
+    parameters: withVariant(DATES),
   },
   {
     name: 'unit_margin',
     description:
       'Quanto sobra por venda de cada variação no preço atual, antes do ads, com preço, preço cheio, taxa, custo e estoque.',
-    parameters: { type: 'object', properties: {} },
+    parameters: withVariant({ type: 'object', properties: {} }),
   },
   {
     name: 'ads_performance',
@@ -71,9 +79,16 @@ export const TOOLS: ToolDeclaration[] = [
     name: 'selling_prices',
     description:
       'Preços praticados no período por variação, com a promoção, o preço cheio e as unidades.',
-    parameters: DATES,
+    parameters: withVariant(DATES),
   },
 ];
+
+function withVariant(parameters: { type: string; properties: object }) {
+  return {
+    ...parameters,
+    properties: { ...parameters.properties, ...VARIANT },
+  };
+}
 
 export function periodView(period: Period) {
   return {

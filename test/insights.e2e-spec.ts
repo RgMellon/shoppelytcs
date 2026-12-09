@@ -725,6 +725,80 @@ describe('Questions about a product (e2e)', () => {
       });
     });
 
+    describe('naming a variant', () => {
+      const withGreen = () =>
+        world.catalog.products[0].models.push({
+          id: 12,
+          name: 'Verde',
+          price: 40,
+          stock: 3,
+        });
+      const namesIn = (figure: unknown) =>
+        (figure as { variants: { name: string }[] }).variants.map(
+          (variant) => variant.name,
+        );
+
+      it('brings every variant when none is named', async () => {
+        withGreen();
+        const { bearer } = await world.synced();
+        gemini.reset(
+          callTool('find_product', { name: 'vaso' }),
+          callTool('sales_and_profit'),
+          say('Vendeu 10 unidades.'),
+        );
+
+        const response = await askAny(app, bearer, named).expect(200);
+
+        const [figure] = (response.body as { figures: { data: object }[] })
+          .figures;
+        expect(namesIn(figure.data).sort()).toEqual(['Azul', 'Verde']);
+        expect(figure.data).toMatchObject({ total: { units: '10' } });
+      });
+
+      it('brings the named variant and the total of the whole product', async () => {
+        withGreen();
+        const { bearer } = await world.synced();
+        gemini.reset(
+          callTool('sales_and_profit', { variant: 'AZUL' }),
+          callTool('unit_margin', { variant: 'verde' }),
+          callTool('selling_prices', { variant: 'azul' }),
+          callTool('ads_performance', { variant: 'azul' }),
+          say('Vendeu 10 unidades.'),
+        );
+
+        const response = await ask(app, bearer, named).expect(200);
+
+        const figures = (response.body as { figures: { data: object }[] })
+          .figures;
+        expect(namesIn(figures[0].data)).toEqual(['Azul']);
+        expect(figures[0].data).toMatchObject({
+          total: { units: '10', revenue: 'R$ 500,00' },
+          productAds: 'R$ 80,00',
+          shopAds: 'R$ 80,00',
+        });
+        expect(namesIn(figures[1].data)).toEqual(['Verde']);
+        expect(namesIn(figures[2].data)).toEqual(['Azul']);
+        expect(figures[3].data).toMatchObject({ expense: 'R$ 80,00' });
+        expect(gemini.requests[0].system_instruction).toContain('"variant"');
+      });
+
+      it('lists the variants when none matches', async () => {
+        withGreen();
+        const { bearer } = await world.synced();
+        gemini.reset(
+          callTool('sales_and_profit', { variant: 'roxo' }),
+          callTool('sales_and_profit', { variant: 'verde' }),
+          say('Vendeu 10 unidades.'),
+        );
+
+        await ask(app, bearer, named).expect(200);
+
+        expect(gemini.results(1)).toEqual([
+          { error: expect.stringContaining('Azul, Verde') as string },
+        ]);
+      });
+    });
+
     it('allows six calls by name and five with the id', async () => {
       const { bearer } = await world.synced();
       const loop = () =>
