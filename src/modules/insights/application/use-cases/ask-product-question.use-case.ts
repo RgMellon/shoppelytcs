@@ -23,6 +23,7 @@ import type { ProductCatalog } from '../../domain/product-catalog';
 import type { ProductFiguresReader } from '../../domain/product-figures';
 import {
   findByName,
+  suggestByWord,
   unwrittenWords,
   wordsOf,
 } from '../../domain/product-match';
@@ -39,6 +40,8 @@ import { unverifiedNumbers } from '../../domain/verification';
 
 const MAX_MODEL_CALLS = 5;
 const MAX_MODEL_CALLS_BY_NAME = 6;
+const MAX_CANDIDATES = 10;
+const MAX_SUGGESTIONS = 5;
 
 export interface Question {
   question: string;
@@ -50,6 +53,14 @@ export interface Question {
 export interface ProductRef {
   itemId: string;
   name: string;
+}
+
+export interface ProductChoice {
+  type: 'choose_product';
+  reason: 'ambiguous' | 'not_found' | 'unspecified';
+  answer: string;
+  candidates: { itemId: string; name: string }[];
+  total: number;
 }
 
 export interface Figure {
@@ -69,6 +80,7 @@ interface Scope {
   now: Date;
   tools: ToolDeclaration[];
   said: string[];
+  choice: ProductChoice | null;
 }
 
 export class AskProductQuestionUseCase {
@@ -91,6 +103,7 @@ export class AskProductQuestionUseCase {
       fallback,
       now,
       tools: byName ? [FIND_PRODUCT, ...TOOLS] : TOOLS,
+      choice: null,
       said: [
         input.question,
         ...(input.history ?? []).flatMap((past) => [
@@ -128,6 +141,7 @@ export class AskProductQuestionUseCase {
         for (const toolCall of ordered) {
           done.set(toolCall, await this.run(scope, toolCall, figures));
         }
+        if (scope.choice) return scope.choice;
         for (const toolCall of reply.calls) {
           const result = done.get(toolCall)!;
           if (!('error' in result)) results.push(result);
@@ -135,7 +149,10 @@ export class AskProductQuestionUseCase {
         }
         continue;
       }
-      if (!figures.length) throw new UnverifiedAnswerError();
+      if (!figures.length) {
+        if (byName && !scope.product) return UNSPECIFIED;
+        throw new UnverifiedAnswerError();
+      }
       const unverified = unverifiedNumbers(
         reply.text,
         results,
@@ -183,7 +200,8 @@ export class AskProductQuestionUseCase {
     );
     const found = findByName(active, name);
     if (found.length !== 1) {
-      return { error: 'não foi possível definir um produto com esse nome' };
+      scope.choice = choiceOf(found, suggestByWord(active, name));
+      return { error: 'o lojista precisa escolher o produto' };
     }
     await this.fix(scope, found[0].itemId);
     return { product: found[0].name };
@@ -277,6 +295,35 @@ function periodsOf(figures: Figure[]) {
     if (from && to) periods.set(`${from}${to}`, { from, to });
   }
   return [...periods.values()];
+}
+
+const UNSPECIFIED: ProductChoice = {
+  type: 'choose_product',
+  reason: 'unspecified',
+  answer: 'Sobre qual produto é a pergunta?',
+  candidates: [],
+  total: 0,
+};
+
+function choiceOf(
+  found: { itemId: string; name: string }[],
+  similar: { itemId: string; name: string }[],
+): ProductChoice {
+  const ambiguous = found.length > 1;
+  const listed = ambiguous ? found : similar;
+  const candidates = listed
+    .slice(0, ambiguous ? MAX_CANDIDATES : MAX_SUGGESTIONS)
+    .map(({ itemId, name }) => ({ itemId, name }));
+  const answer = ambiguous
+    ? `Encontrei ${found.length} produtos com esse nome. Qual deles?`
+    : `Não encontrei um produto com esse nome.${candidates.length ? ' Algum destes?' : ''}`;
+  return {
+    type: 'choose_product',
+    reason: ambiguous ? 'ambiguous' : 'not_found',
+    answer,
+    candidates,
+    total: listed.length,
+  };
 }
 
 function knownDays(

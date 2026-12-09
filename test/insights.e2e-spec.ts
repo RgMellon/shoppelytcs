@@ -498,8 +498,9 @@ describe('Questions about a product (e2e)', () => {
       const { bearer } = await world.synced();
       gemini.reset(callTool('sales_and_profit'), say('Vendeu 10 unidades.'));
 
-      await askAny(app, bearer, named).expect(502);
+      const response = await askAny(app, bearer, named).expect(200);
 
+      expect(response.body).toMatchObject({ reason: 'unspecified' });
       expect(gemini.results()).toEqual([
         { error: expect.stringContaining('find_product') as string },
       ]);
@@ -552,6 +553,176 @@ describe('Questions about a product (e2e)', () => {
       }).expect(200);
 
       expect(response.body).toMatchObject({ product: { name: 'Vaso' } });
+    });
+
+    const product = (id: number, name: string) => ({
+      id,
+      name,
+      models: [{ id: 1, name: 'Azul', price: 10, stock: 1 }],
+    });
+
+    it('lets the owner choose between products with the same name', async () => {
+      world.catalog.products.push(
+        ...[
+          product(101, 'Porta XPTO'),
+          product(102, 'Porta XPTO'),
+          product(103, 'Vaso ZZZ'),
+        ],
+      );
+      const { bearer } = await world.synced();
+      gemini.reset(callTool('find_product', { name: 'porta xpto' }));
+
+      const response = await askAny(app, bearer, {
+        question: 'como está a porta xpto?',
+      }).expect(200);
+
+      expect(response.body).toEqual({
+        type: 'choose_product',
+        reason: 'ambiguous',
+        answer: 'Encontrei 2 produtos com esse nome. Qual deles?',
+        candidates: [
+          { itemId: '101', name: 'Porta XPTO' },
+          { itemId: '102', name: 'Porta XPTO' },
+        ],
+        total: 2,
+      });
+      expect(gemini.requests).toHaveLength(1);
+      expect(gemini.raw.join('')).not.toContain('ZZZ');
+    });
+
+    it('lists ten candidates and the total of what was found', async () => {
+      world.catalog.products.push(
+        ...Array.from({ length: 12 }, (_, index) =>
+          product(200 + index, `Capa ${String.fromCharCode(65 + index)}`),
+        ),
+      );
+      const { bearer } = await world.synced();
+      gemini.reset(callTool('find_product', { name: 'capa' }));
+
+      const response = await askAny(app, bearer, {
+        question: 'como está a capa?',
+      }).expect(200);
+
+      const body = response.body as { candidates: { name: string }[] };
+      expect(body).toMatchObject({ reason: 'ambiguous', total: 12 });
+      expect(body.candidates.map((item) => item.name)).toEqual(
+        Array.from(
+          { length: 10 },
+          (_, index) => `Capa ${String.fromCharCode(65 + index)}`,
+        ),
+      );
+    });
+
+    it('offers similar products when none matches', async () => {
+      world.catalog.products.push(
+        ...[product(101, 'Saboneteira XPTO'), product(102, 'Escova')],
+      );
+      const { bearer } = await world.synced();
+      gemini.reset(
+        callTool('find_product', { name: 'saboneteira azul' }),
+        callTool('find_product', { name: 'xyz' }),
+      );
+
+      const similar = await askAny(app, bearer, {
+        question: 'e a saboneteira azul?',
+      }).expect(200);
+      const none = await askAny(app, bearer, { question: 'e o xyz?' }).expect(
+        200,
+      );
+
+      expect(similar.body).toEqual({
+        type: 'choose_product',
+        reason: 'not_found',
+        answer: 'Não encontrei um produto com esse nome. Algum destes?',
+        candidates: [{ itemId: '101', name: 'Saboneteira XPTO' }],
+        total: 1,
+      });
+      expect(none.body).toEqual({
+        type: 'choose_product',
+        reason: 'not_found',
+        answer: 'Não encontrei um produto com esse nome.',
+        candidates: [],
+        total: 0,
+      });
+    });
+
+    it('does not find an inactive product nor a product of another account', async () => {
+      world.catalog.products.push(
+        ...[product(101, 'Porta A'), product(102, 'Porta B')],
+      );
+      const { bearer } = await world.synced();
+      world.catalog.products = world.catalog.products.filter(
+        (item) => item.id !== 102,
+      );
+      await request(app.getHttpServer())
+        .post('/catalog/sync')
+        .set('Authorization', bearer)
+        .expect(200);
+      const stranger = await signUp(app, 'bia@loja.com');
+      gemini.reset(
+        callTool('find_product', { name: 'porta' }),
+        callTool('unit_margin'),
+        say('Pronto.'),
+        callTool('find_product', { name: 'porta b' }),
+        callTool('find_product', { name: 'porta' }),
+      );
+
+      const mine = await askAny(app, bearer, { question: 'e a porta?' });
+      const hidden = await askAny(app, bearer, { question: 'e a porta b?' });
+      const theirs = await askAny(app, stranger.bearer, {
+        question: 'e a porta?',
+      });
+
+      expect(mine.body).toMatchObject({
+        type: 'answer',
+        product: { itemId: '101' },
+      });
+      expect(hidden.body).toMatchObject({
+        reason: 'not_found',
+        candidates: [{ name: 'Porta A' }],
+      });
+      expect(theirs.body).toMatchObject({
+        reason: 'not_found',
+        candidates: [],
+      });
+    });
+
+    it('asks which product when the question names none', async () => {
+      const { bearer } = await world.synced();
+      gemini.reset(say('Posso ajudar.'), say('Posso ajudar.'));
+
+      const response = await askAny(app, bearer, { question: 'oi' }).expect(
+        200,
+      );
+      await ask(app, bearer, { question: 'oi' }).expect(502);
+
+      expect(response.body).toEqual({
+        type: 'choose_product',
+        reason: 'unspecified',
+        answer: 'Sobre qual produto é a pergunta?',
+        candidates: [],
+        total: 0,
+      });
+    });
+
+    it('answers once the front sends the chosen id', async () => {
+      world.catalog.products.push(
+        ...[product(101, 'Porta XPTO'), product(102, 'Porta XPTO')],
+      );
+      const { bearer } = await world.synced();
+      gemini.reset(callTool('find_product', { name: 'porta' }));
+      await askAny(app, bearer, { question: 'e a porta?' }).expect(200);
+      gemini.reset(callTool('unit_margin'), say('Pronto.'));
+
+      const response = await askAny(app, bearer, {
+        question: 'e a porta?',
+        itemId: '102',
+      }).expect(200);
+
+      expect(response.body).toMatchObject({
+        type: 'answer',
+        product: { itemId: '102', name: 'Porta XPTO' },
+      });
     });
 
     it('allows six calls by name and five with the id', async () => {

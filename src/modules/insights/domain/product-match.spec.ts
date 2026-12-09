@@ -1,4 +1,9 @@
-import { findByName, unwrittenWords, wordsOf } from './product-match';
+import {
+  findByName,
+  suggestByWord,
+  unwrittenWords,
+  wordsOf,
+} from './product-match';
 
 const named = (...names: string[]) => names.map((name) => ({ name }));
 const namesOf = (found: { name: string }[]) => found.map((item) => item.name);
@@ -35,6 +40,18 @@ describe('findByName', () => {
   it('orders by name', () => {
     const found = findByName(named('Vaso B', 'vaso a', 'Vaso C'), 'vaso');
     expect(namesOf(found)).toEqual(['vaso a', 'Vaso B', 'Vaso C']);
+  });
+});
+
+describe('suggestByWord', () => {
+  const shop = named('Escova', 'Saboneteira XPTÓ', 'Vaso');
+
+  it.each([
+    ['saboneteira azul', ['Saboneteira XPTÓ']],
+    ['escova ou vaso', ['Escova', 'Vaso']],
+    ['xyz', []],
+  ])('suggests for "%s"', (name, expected) => {
+    expect(namesOf(suggestByWord(shop, name))).toEqual(expected);
   });
 });
 

@@ -21,6 +21,19 @@ export function findByName<T extends { name: string }>(
     .sort(byName);
 }
 
+export function suggestByWord<T extends { name: string }>(
+  products: T[],
+  name: string,
+): T[] {
+  const wanted = wordsOf(name);
+  return products
+    .filter((product) => {
+      const have = wordsOf(product.name);
+      return wanted.some((word) => have.some((item) => item.includes(word)));
+    })
+    .sort(byName);
+}
+
 export function unwrittenWords(name: string, texts: string[]): string[] {
   const written = wordsOf(texts.join(' ')).join(' ');
   return wordsOf(name).filter((word) => !written.includes(word));
