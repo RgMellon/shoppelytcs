@@ -21,3 +21,39 @@ sequenceDiagram
 2. `modules/catalog` abre em `modules/shopee.connection` uma sessão presa à loja conectada e, por ela, chama os três endpoints de produto. Se a loja da conta mudar no meio, o sync para com `shopee_shop_changed`.
 3. Produtos e variações são gravados, o que saiu da Shopee é marcado como inativo (nada é apagado) e o resultado do sync fica registrado.
 4. Leituras e custos filtram pelo usuário e pela loja conectada.
+
+## Custo da variação
+
+O lojista informa as gramas e o preço do quilo; o valor do filamento é calculado na leitura e não é
+guardado. A taxa da Shopee não faz parte do custo: ela é calculada no
+[lucro](profitability-fluxo.md#taxa-da-shopee).
+
+```mermaid
+flowchart TD
+    B["PUT do custo"] --> X{"campo desconhecido,<br/>negativo ou com mais de 2 casas?"}
+    X -->|"sim"| E["400"]
+    X -->|"não"| V{"nenhum valor de custo?"}
+    V -->|"sim"| E1["400 empty_cost"]
+    V -->|"não"| F{"só gramas ou só preço?"}
+    F -->|"sim"| E2["400 incomplete_filament"]
+    F -->|"não"| G["grava o custo inteiro:<br/>o que não veio fica null"]
+    G --> L["leitura calcula filamentCost<br/>gramas x preço do quilo / 1000"]
+```
+
+| Gramas | Preço do quilo | `filamentCost` |
+| --- | --- | --- |
+| 35 | 68,00 | 2,38 |
+| 70 | 68,00 | 4,76 |
+| 1 | 5,00 | 0,01 (meio centavo para cima) |
+| `null` | `null` | `null` |
+
+- Um custo é completo (`isComplete`) com gramas, preço do quilo, energia e embalagem.
+- `filamentCost` e `shopeeFeePct` enviados no `PUT`, mesmo como `null`, retornam 400.
+- No kit, informe as gramas e a energia do kit inteiro.
+- As colunas `filament_cost` e `shopee_fee_pct` continuam no banco, sem uso.
+
+| Regra | Arquivo em `src/modules/catalog` |
+| --- | --- |
+| custo completo e conta do filamento | `domain/product-cost.ts` |
+| gramas e preço juntos, corpo vazio | `application/use-cases/save-cost.use-case.ts` |
+| campos aceitos e limites | `interface/dto/cost.dto.ts` |

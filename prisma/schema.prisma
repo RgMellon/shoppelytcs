@@ -81,18 +81,20 @@ model ProductVariant {
 }
 
 model ProductCost {
-  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  variantId      String         @unique @map("variant_id") @db.Uuid
-  variant        ProductVariant @relation(fields: [variantId], references: [id])
-  filamentCost   Decimal?       @map("filament_cost") @db.Decimal(10, 2)
-  energyCost     Decimal?       @map("energy_cost") @db.Decimal(10, 2)
-  packagingCost  Decimal?       @map("packaging_cost") @db.Decimal(10, 2)
-  failureReserve Decimal?       @map("failure_reserve") @db.Decimal(10, 2)
-  shopeeFeePct   Decimal?       @map("shopee_fee_pct") @db.Decimal(5, 4)
-  adsCost        Decimal?       @map("ads_cost") @db.Decimal(10, 2)
-  notes          String?
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  variantId          String         @unique @map("variant_id") @db.Uuid
+  variant            ProductVariant @relation(fields: [variantId], references: [id])
+  filamentCost       Decimal?       @map("filament_cost") @db.Decimal(10, 2)
+  filamentGrams      Decimal?       @map("filament_grams") @db.Decimal(10, 2)
+  filamentPricePerKg Decimal?       @map("filament_price_per_kg") @db.Decimal(10, 2)
+  energyCost         Decimal?       @map("energy_cost") @db.Decimal(10, 2)
+  packagingCost      Decimal?       @map("packaging_cost") @db.Decimal(10, 2)
+  failureReserve     Decimal?       @map("failure_reserve") @db.Decimal(10, 2)
+  shopeeFeePct       Decimal?       @map("shopee_fee_pct") @db.Decimal(5, 4)
+  adsCost            Decimal?       @map("ads_cost") @db.Decimal(10, 2)
+  notes              String?
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("product_costs")
 }

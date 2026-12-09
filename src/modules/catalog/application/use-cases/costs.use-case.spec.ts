@@ -1,5 +1,6 @@
 import {
   EmptyCostError,
+  IncompleteFilamentError,
   ProductCostNotFoundError,
   ProductNotFoundError,
   VariantNotFoundError,
@@ -16,10 +17,10 @@ import { SaveCostUseCase } from './save-cost.use-case';
 import { SyncCatalogUseCase } from './sync-catalog.use-case';
 
 const complete = {
-  filamentCost: 0,
+  filamentGrams: 0,
+  filamentPricePerKg: 0,
   energyCost: 0,
   packagingCost: 0,
-  shopeeFeePct: 0,
 };
 
 async function setup(shopId: bigint | null = 55n) {
@@ -63,13 +64,44 @@ describe('product costs', () => {
   it.each([
     ['all four required, as zero', complete, true],
     ['no failure reserve', { ...complete, failureReserve: null }, true],
-    ['no filament', { ...complete, filamentCost: null }, false],
+    [
+      'no filament',
+      { ...complete, filamentGrams: null, filamentPricePerKg: null },
+      false,
+    ],
     ['no energy', { ...complete, energyCost: undefined }, false],
     ['no packaging', { ...complete, packagingCost: null }, false],
-    ['no fee', { ...complete, shopeeFeePct: null }, false],
   ])('is complete with %s: %s', async (_, cost, isComplete) => {
     const { save } = await setup();
     await expect(save('11', cost)).resolves.toMatchObject({ isComplete });
+  });
+
+  it('returns the filament cost, null without grams and price', async () => {
+    const { save, costs } = await setup();
+    const filament = { filamentGrams: 35, filamentPricePerKg: 68 };
+    await expect(save('11', filament)).resolves.toMatchObject({
+      filamentCost: 2.38,
+    });
+    await expect(save('12', { energyCost: 1 })).resolves.toMatchObject({
+      filamentCost: null,
+      isComplete: false,
+    });
+    await expect(costs()).resolves.toMatchObject({
+      variants: [
+        { cost: { filamentCost: 2.38 } },
+        { cost: { filamentCost: null } },
+      ],
+    });
+  });
+
+  it.each([
+    { filamentGrams: 35 },
+    { filamentPricePerKg: 68 },
+    { filamentGrams: 35, filamentPricePerKg: null },
+  ])('refuses half of the filament: %j', async (body) => {
+    const { save, get } = await setup();
+    await expect(save('11', body)).rejects.toThrow(IncompleteFilamentError);
+    await expect(get('11')).rejects.toThrow(ProductCostNotFoundError);
   });
 
   it.each([{}, { notes: 'only notes' }])(
@@ -104,7 +136,7 @@ describe('product costs', () => {
 
   it('lists what is still pending, only on active products and variants', async () => {
     const { catalog, save, missing } = await setup();
-    await save('11', { filamentCost: 1 });
+    await save('11', { energyCost: 1 });
     expect(await missing()).toMatchObject({
       total: 2,
       items: [

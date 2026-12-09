@@ -5,7 +5,6 @@ export interface UnitCost {
   energyCost: number;
   packagingCost: number;
   failureReserve: number;
-  shopeeFeePct: number;
 }
 
 export interface CatalogVariant {

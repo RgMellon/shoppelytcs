@@ -1,4 +1,7 @@
-import { EmptyCostError } from '../../../../common/errors/catalog.errors';
+import {
+  EmptyCostError,
+  IncompleteFilamentError,
+} from '../../../../common/errors/catalog.errors';
 import type { CatalogRepository } from '../../domain/catalog.repository';
 import { COST_AMOUNTS, type ProductCost } from '../../domain/product-cost';
 import type { CatalogAccess } from '../catalog-access';
@@ -21,6 +24,11 @@ export class SaveCostUseCase {
     if (COST_AMOUNTS.every((field) => input[field] === undefined)) {
       throw new EmptyCostError();
     }
+    const filamentGrams = input.filamentGrams ?? null;
+    const filamentPricePerKg = input.filamentPricePerKg ?? null;
+    if ((filamentGrams === null) !== (filamentPricePerKg === null)) {
+      throw new IncompleteFilamentError();
+    }
     const { owner } = await findOwnedVariant(
       this.catalog,
       this.access,
@@ -29,11 +37,11 @@ export class SaveCostUseCase {
       modelId,
     );
     const cost: ProductCost = {
-      filamentCost: input.filamentCost ?? null,
+      filamentGrams,
+      filamentPricePerKg,
       energyCost: input.energyCost ?? null,
       packagingCost: input.packagingCost ?? null,
       failureReserve: input.failureReserve ?? null,
-      shopeeFeePct: input.shopeeFeePct ?? null,
       notes: input.notes ?? null,
     };
     await this.catalog.saveCost(owner, itemId, modelId, cost);

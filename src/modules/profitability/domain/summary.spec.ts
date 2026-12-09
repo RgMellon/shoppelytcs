@@ -55,8 +55,8 @@ describe('shop summary', () => {
       totals: { revenue: 650, adsExpense: 195 },
       known: {
         revenue: 550,
-        productionCost: 132,
-        shopeeFee: 110,
+        productionCost: 82.5,
+        shopeeFee: 159.5,
         adsExpense: 158,
       },
       profitKnown: 150,

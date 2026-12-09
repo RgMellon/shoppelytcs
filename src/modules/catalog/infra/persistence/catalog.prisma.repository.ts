@@ -246,11 +246,11 @@ function toVariant(row: VariantWithCost): Variant {
 
 function toCost(row: CostRow): ProductCost {
   return {
-    filamentCost: row.filamentCost?.toNumber() ?? null,
+    filamentGrams: row.filamentGrams?.toNumber() ?? null,
+    filamentPricePerKg: row.filamentPricePerKg?.toNumber() ?? null,
     energyCost: row.energyCost?.toNumber() ?? null,
     packagingCost: row.packagingCost?.toNumber() ?? null,
     failureReserve: row.failureReserve?.toNumber() ?? null,
-    shopeeFeePct: row.shopeeFeePct?.toNumber() ?? null,
     notes: row.notes,
   };
 }

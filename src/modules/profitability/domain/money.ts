@@ -13,8 +13,3 @@ export function ratio(value: number, divisor: number) {
 export function sum<T>(items: T[], read: (item: T) => number) {
   return items.reduce((total, item) => total + read(item), 0);
 }
-
-export function feeCents(revenueCents: number, feePct: number) {
-  const basisPoints = Math.round(feePct * 10_000);
-  return Math.floor((2 * revenueCents * basisPoints + 10_000) / 20_000);
-}
