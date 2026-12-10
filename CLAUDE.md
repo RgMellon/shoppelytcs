@@ -6,6 +6,7 @@ API em NestJS 11, TypeScript strict, Node 23.3.0 (`.nvmrc`), yarn.
 
 - `yarn start:dev` — sobe a API
 - `yarn build` · `yarn lint` · `yarn test` · `yarn test:e2e`
+- O e2e não roda na pipeline: é o seu feedback. Rode-o localmente (com `caffeinate -i`) antes de entregar mudança que toque rota, banco ou integração
 
 ## Arquitetura (invariantes)
 

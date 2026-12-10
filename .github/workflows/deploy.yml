@@ -1,0 +1,74 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn prisma:generate
+      - run: yarn test
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      HOST: ubuntu@${{ secrets.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t app-api:new .
+      - name: SSH key
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; echo "$KEY" > ~/.ssh/id_ed25519)
+          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Send image and files
+        run: |
+          set -o pipefail
+          docker save app-api:new | gzip | ssh "$HOST" 'gunzip | docker load'
+          scp docker-compose.prod.yml "$HOST:app/"
+          rsync -r --delete prisma/ "$HOST:app/prisma/"
+      - name: Migrate, restart and check
+        run: |
+          ssh -o ServerAliveInterval=15 "$HOST" bash -s <<'REMOTE'
+          set -euo pipefail
+          cd app
+          docker run --rm --env-file .env -v "$PWD/prisma:/prisma:ro" node:22-alpine \
+            sh -c 'apk add -q --no-cache openssl && npx -y prisma@6.19.3 migrate deploy --schema /prisma/schema.prisma' </dev/null
+          up() { docker compose -f docker-compose.prod.yml up -d --no-build </dev/null; }
+          docker tag app-api:latest app-api:anterior
+          docker tag app-api:new app-api:latest
+          up
+          for _ in $(seq 40); do
+            if curl -s -o /dev/null http://127.0.0.1:3000/; then
+              docker rmi app-api:new >/dev/null
+              docker image prune -f >/dev/null
+              exit 0
+            fi
+            sleep 3
+          done
+          docker logs --tail 40 app-api-1
+          docker tag app-api:anterior app-api:latest
+          up
+          echo "A nova versão não respondeu; voltei para a anterior." >&2
+          exit 1
+          REMOTE
