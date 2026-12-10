@@ -14,6 +14,7 @@ export type StatusFilter = 'active' | 'inactive';
 
 export interface ProductQuery {
   status?: StatusFilter;
+  search?: string;
   skip: number;
   take: number;
 }

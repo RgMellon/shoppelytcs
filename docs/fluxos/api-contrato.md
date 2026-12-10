@@ -250,7 +250,11 @@ Erros: `403`, `409 sync_already_running` ou `shopee_shop_changed`, `502`.
 
 ### `GET /catalog/products`
 
-Query: `status?` = `active` ou `inactive`, `page?`, `pageSize?`. Ordem: nome.
+Query: `status?` = `active` ou `inactive`, `search?` (até 100 caracteres), `page?`, `pageSize?`. Ordem: nome.
+
+`search` procura no nome do produto, sem diferenciar acento nem maiúscula. Aceita pedaço de palavra
+e qualquer ordem, e todas as palavras precisam aparecer. Combina com `status`; `total` conta só o
+que casou. No front, mandar com debounce e voltar para `page=1` quando o termo mudar.
 
 ```ts
 Page<{

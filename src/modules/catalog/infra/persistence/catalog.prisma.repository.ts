@@ -1,10 +1,11 @@
 import type {
   CatalogSyncState as StateRow,
   ProductCost as CostRow,
-  Prisma,
   Product as ProductRow,
   ProductVariant as VariantRow,
 } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { wordsOf } from '../../../../common/text';
 import type { PrismaService } from '../../../../common/prisma/prisma.service';
 import type {
   CatalogRepository,
@@ -116,13 +117,16 @@ export class CatalogPrismaRepository implements CatalogRepository {
 
   async findProducts(
     { userId, shopId }: CatalogOwner,
-    { status, skip, take }: ProductQuery,
+    { status, search, skip, take }: ProductQuery,
   ) {
     const where: Prisma.ProductWhereInput = {
       userId,
       shopId,
       ...(status === 'active' && { status: ACTIVE_STATUS }),
       ...(status === 'inactive' && { NOT: { status: ACTIVE_STATUS } }),
+      ...(search && {
+        id: { in: await this.idsByName({ userId, shopId }, search) },
+      }),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.product.findMany({
@@ -135,6 +139,18 @@ export class CatalogPrismaRepository implements CatalogRepository {
       this.prisma.product.count({ where }),
     ]);
     return { products: rows.map(toProduct), total };
+  }
+
+  private async idsByName({ userId, shopId }: CatalogOwner, search: string) {
+    const matches = wordsOf(search).map(
+      (word) =>
+        Prisma.sql`AND unaccent(name) ILIKE unaccent(${`%${word}%`}::text)`,
+    );
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM products
+      WHERE user_id = ${userId}::uuid AND shop_id = ${shopId}
+      ${matches.length ? Prisma.join(matches, ' ') : Prisma.empty}`;
+    return rows.map((row) => row.id);
   }
 
   async listPresentItemIds({ userId, shopId }: CatalogOwner) {

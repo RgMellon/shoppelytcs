@@ -71,8 +71,50 @@ describe('Catalog listing (e2e)', () => {
       items: [{ itemId: '3' }],
     });
     expect((await list('?page=9')).items).toEqual([]);
-    for (const query of ['?page=0', '?pageSize=101', '?status=banana']) {
+    expect(await list('?search=BET&pageSize=1&page=2')).toMatchObject({
+      total: 2,
+      items: [{ itemId: '3' }],
+    });
+    expect(await list('?search=bét&status=active')).toMatchObject({
+      total: 1,
+      items: [{ itemId: '3' }],
+    });
+    expect(await list('?search=nada')).toMatchObject({ total: 0, items: [] });
+    for (const query of [
+      '?page=0',
+      '?pageSize=101',
+      '?status=banana',
+      '?search=a&search=b',
+      `?search=${'a'.repeat(101)}`,
+    ]) {
       await get(shop.bearer, `/catalog/products${query}`).expect(400);
+    }
+  });
+
+  it('searches names ignoring accents, case and word order', async () => {
+    const shop = await connectedCatalog(app, shopee, catalog);
+    catalog.products = [
+      product(1, 'Suporte de Escova Elétrica (3D)', 10),
+      product(2, 'Vaso', 12),
+    ];
+    await shop.sync();
+    const found = async (search: string) =>
+      (
+        (
+          await get(shop.bearer, '/catalog/products')
+            .query({ search })
+            .expect(200)
+        ).body as { items: { itemId: string }[] }
+      ).items.map((item) => item.itemId);
+
+    for (const search of ['eletrica', 'ELÉT', 'esco sup', '3d']) {
+      expect(await found(search)).toEqual(['1']);
+    }
+    for (const search of ['suporte vaso', "vaso'; --x"]) {
+      expect(await found(search)).toEqual([]);
+    }
+    for (const search of ['', '  ', '%_']) {
+      expect(await found(search)).toEqual(['1', '2']);
     }
   });
 });
