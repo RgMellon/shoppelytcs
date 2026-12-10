@@ -29,6 +29,8 @@ export function variant(over: Partial<CatalogVariant> = {}): CatalogVariant {
     name: 'Azul',
     isActive: true,
     stockAvailable: 5,
+    price: 50,
+    originalPrice: 60,
     cost: COST,
     ...over,
   };
@@ -54,6 +56,8 @@ export function sale(over: Partial<SoldItem> = {}): SoldItem {
     modelName: 'Azul',
     quantity: 10,
     price: 50,
+    originalPrice: 60,
+    promotionType: null,
     soldAt: noonBack(2),
     ...over,
   };

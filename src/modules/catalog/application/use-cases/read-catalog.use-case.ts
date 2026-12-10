@@ -36,12 +36,15 @@ function toProduct(product: Product) {
   };
 }
 
-function toVariant({ modelId, name, isActive, stockAvailable, cost }: Variant) {
+function toVariant(variant: Variant) {
+  const { cost } = variant;
   return {
-    modelId,
-    name,
-    isActive,
-    stockAvailable,
+    modelId: variant.modelId,
+    name: variant.name,
+    isActive: variant.isActive,
+    stockAvailable: variant.stockAvailable,
+    price: variant.price,
+    originalPrice: variant.originalPrice,
     cost: isCompleteCost(cost)
       ? {
           filamentCost: filamentCost(cost!)!,

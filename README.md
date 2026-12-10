@@ -83,6 +83,10 @@ Com a loja conectada:
 
 Campos do custo: `filamentGrams` e `filamentPricePerKg` (enviados juntos), `energyCost`, `packagingCost`, `failureReserve` (reais) e `notes`. A resposta traz `filamentCost`, calculado. A taxa da Shopee não é cadastrada: o lucro a calcula pela [tabela de faixas](docs/profitability-fluxo.md#taxa-da-shopee).
 
+### Perguntar sobre um produto
+
+`POST /insights/products/{itemId}/questions` (produto na URL) e `POST /insights/questions` (produto pelo nome) respondem em texto sobre vendas, ads, lucro, sobra por venda e preços. Precisa de `GEMINI_API_KEY` no `.env` (opcional: sem ela só essa rota responde 503). Regras e diagramas em [docs/insights-fluxo.md](docs/insights-fluxo.md); contrato para o front em [docs/front-chat-contrato.md](docs/front-chat-contrato.md).
+
 ### Banco de dados
 
 O PostgreSQL local usa a porta `5435` no host. Usuário, senha e banco são `shopeelytics`.

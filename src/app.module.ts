@@ -7,6 +7,7 @@ import { PrismaModule } from './common/prisma/prisma.module';
 import { AdsModule } from './modules/ads/ads.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { InsightsModule } from './modules/insights/insights.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ProfitabilityModule } from './modules/profitability/profitability.module';
 import { ShopeeConnectionModule } from './modules/shopee.connection/shopee-connection.module';
@@ -23,6 +24,7 @@ import { ShopeeConnectionModule } from './modules/shopee.connection/shopee-conne
     OrdersModule,
     AdsModule,
     ProfitabilityModule,
+    InsightsModule,
   ],
 })
 export class AppModule {}
