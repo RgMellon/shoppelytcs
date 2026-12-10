@@ -17,11 +17,10 @@ export const noonBack = (days: number) =>
   new Date(`${dayBack(days)}T15:00:00Z`);
 
 export const COST: UnitCost = {
-  filamentCost: 8,
+  filamentCost: 3.5,
   energyCost: 1.5,
   packagingCost: 2,
   failureReserve: 0.5,
-  shopeeFeePct: 0.2,
 };
 
 export function variant(over: Partial<CatalogVariant> = {}): CatalogVariant {
@@ -30,6 +29,8 @@ export function variant(over: Partial<CatalogVariant> = {}): CatalogVariant {
     name: 'Azul',
     isActive: true,
     stockAvailable: 5,
+    price: 50,
+    originalPrice: 60,
     cost: COST,
     ...over,
   };
@@ -55,6 +56,8 @@ export function sale(over: Partial<SoldItem> = {}): SoldItem {
     modelName: 'Azul',
     quantity: 10,
     price: 50,
+    originalPrice: 60,
+    promotionType: null,
     soldAt: noonBack(2),
     ...over,
   };

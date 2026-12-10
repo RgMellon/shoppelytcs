@@ -28,7 +28,14 @@ export class CostDto {
   @MaxDecimals(2)
   @Min(0)
   @Max(MAX_AMOUNT)
-  filamentCost?: number | null;
+  filamentGrams?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @MaxDecimals(2)
+  @Min(0)
+  @Max(MAX_AMOUNT)
+  filamentPricePerKg?: number | null;
 
   @IsOptional()
   @IsNumber()
@@ -50,13 +57,6 @@ export class CostDto {
   @Min(0)
   @Max(MAX_AMOUNT)
   failureReserve?: number | null;
-
-  @IsOptional()
-  @IsNumber()
-  @MaxDecimals(4)
-  @Min(0)
-  @Max(0.9999)
-  shopeeFeePct?: number | null;
 
   @IsOptional()
   @IsString()

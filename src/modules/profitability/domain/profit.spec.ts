@@ -20,8 +20,8 @@ describe('product profit', () => {
       status: 'healthy',
       units: 10,
       revenue: 500,
-      productionCost: 120,
-      shopeeFee: 100,
+      productionCost: 75,
+      shopeeFee: 145,
       adsExpense: 80,
       netProfit: 200,
       marginPct: 0.4,
@@ -66,30 +66,56 @@ describe('product profit', () => {
       ],
     });
 
-    expect(only(data).productionCost).toBe(115);
+    expect(only(data).productionCost).toBe(70);
   });
 
-  it('adds the variations up, each with its own fee rounded half up', () => {
+  it('charges each unit by the price paid for it', () => {
     const data = shop({
       products: [
-        product({
-          variants: [
-            variant({ cost: { ...COST, shopeeFeePct: 0.14 } }),
-            variant({ modelId: '12', cost: { ...COST, shopeeFeePct: 0.2 } }),
-          ],
-        }),
+        product({ variants: [variant(), variant({ modelId: '12' })] }),
       ],
       items: [
-        sale({ quantity: 1, price: 0.25 }),
-        sale({ modelId: '12', quantity: 1, price: 10 }),
+        sale({ quantity: 2, price: 25.9 }),
+        sale({ modelId: '12', quantity: 1, price: 79.99 }),
+        sale({ modelId: '12', quantity: 1, price: 80 }),
+        sale({ modelId: '12', quantity: 3, price: 0 }),
       ],
     });
 
     const found = only(data);
 
-    expect(found.variants.map((v) => v.shopeeFee)).toEqual([0.04, 2]);
-    expect(found.shopeeFee).toBe(2.04);
-    expect(found.revenue).toBe(10.25);
+    expect(found.variants.map((v) => v.shopeeFee)).toEqual([19.36, 47.7]);
+    expect(found.shopeeFee).toBe(67.06);
+  });
+
+  it('matches the reference week of the toothbrush holder', () => {
+    const cost = {
+      filamentCost: 2.38,
+      energyCost: 0.18,
+      packagingCost: 1,
+      failureReserve: 0,
+    };
+    const data = shop({
+      products: [
+        product({
+          variants: [variant({ cost }), variant({ modelId: '12', cost })],
+        }),
+      ],
+      items: [
+        sale({ quantity: 12, price: 20.9 }),
+        sale({ quantity: 4, price: 25.9 }),
+        sale({ modelId: '12', quantity: 4, price: 20.9 }),
+      ],
+      campaigns: [campaign({ days: [adDay(2, { expense: 100.39 })] })],
+    });
+
+    expect(only(data)).toMatchObject({
+      revenue: 438,
+      shopeeFee: 177.6,
+      productionCost: 71.2,
+      adsExpense: 100.39,
+      netProfit: 88.81,
+    });
   });
 
   it.each([
@@ -103,14 +129,13 @@ describe('product profit', () => {
       energyCost: 0,
       packagingCost: 0,
       failureReserve: 0,
-      shopeeFeePct: 0,
     };
     const data = shop({
       products: [product({ variants: [variant({ cost: free })] })],
       items: [sale({ quantity: 1, price: 100 })],
       campaigns: [
         campaign({
-          days: [adDay(2, { expense: Math.round((100 - profit) * 100) / 100 })],
+          days: [adDay(2, { expense: Math.round((66 - profit) * 100) / 100 })],
         }),
       ],
     });
@@ -232,7 +257,7 @@ describe('product profit', () => {
     expect(only(data)).toMatchObject({
       units: 1,
       revenue: 500 / 10,
-      productionCost: 12,
+      productionCost: 7.5,
       comboItems: [{ modelId: '11', name: 'Azul', units: 2 }],
       complete: false,
     });

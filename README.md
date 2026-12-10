@@ -89,7 +89,11 @@ Com a loja conectada:
 | `GET /catalog/products/:itemId/costs` | Custos de todas as variações |
 | `GET` e `PUT /catalog/products/:itemId/variants/:modelId/cost` | Lê e grava o custo; o `PUT` substitui o custo inteiro. Produto sem variação usa `modelId` 0 |
 
-Campos do custo: `filamentCost`, `energyCost`, `packagingCost`, `failureReserve` (reais), `shopeeFeePct` (fração, `0.14` = 14%) e `notes`.
+Campos do custo: `filamentGrams` e `filamentPricePerKg` (enviados juntos), `energyCost`, `packagingCost`, `failureReserve` (reais) e `notes`. A resposta traz `filamentCost`, calculado. A taxa da Shopee não é cadastrada: o lucro a calcula pela [tabela de faixas](docs/profitability-fluxo.md#taxa-da-shopee).
+
+### Perguntar sobre um produto
+
+`POST /insights/products/{itemId}/questions` (produto na URL) e `POST /insights/questions` (produto pelo nome) respondem em texto sobre vendas, ads, lucro, sobra por venda e preços. Precisa de `GEMINI_API_KEY` no `.env` (opcional: sem ela só essa rota responde 503). Regras e diagramas em [docs/insights-fluxo.md](docs/insights-fluxo.md); contrato para o front em [docs/front-chat-contrato.md](docs/front-chat-contrato.md).
 
 ### Banco de dados
 

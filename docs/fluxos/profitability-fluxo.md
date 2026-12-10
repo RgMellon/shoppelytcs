@@ -141,7 +141,7 @@ flowchart TD
     V["itens vendidos com preço maior que 0"] --> U["units"]
     V --> R["revenue<br/>preço com desconto x quantidade"]
     U --> PC["productionCost<br/>custo unitário x unidades"]
-    R --> F["shopeeFee<br/>percentual x receita, por variação"]
+    V --> F["shopeeFee<br/>faixa do preço de cada unidade, somada"]
     R --> CP["contributionProfit<br/>receita - produção - taxa"]
     PC --> CP
     F --> CP
@@ -152,15 +152,14 @@ flowchart TD
     CP --> BE["breakEvenRoas<br/>revenue / contributionProfit"]
 ```
 
-Exemplo: 10 unidades a R$ 50, custos 8 + 1,50 + 2 + 0,50, taxa de 20%, ads de R$ 80 e GMV direto de
-R$ 160.
+Exemplo: 10 unidades a R$ 50, custos 3,50 + 1,50 + 2 + 0,50, ads de R$ 80 e GMV direto de R$ 160.
 
 | Campo | Conta | Exemplo | Vem `null` quando |
 | --- | --- | --- | --- |
 | `units` | unidades vendidas com preço maior que 0 | 10 | nunca |
 | `revenue` | preço com desconto × quantidade | 500 | nunca |
-| `productionCost` | (filamento + energia + embalagem + reserva de falha) × unidades | 120 | falta custo |
-| `shopeeFee` | percentual da variação × receita dela, arredondado por variação (meio centavo para cima) | 100 | falta custo |
+| `productionCost` | (filamento + energia + embalagem + reserva de falha) × unidades | 75 | falta custo |
+| `shopeeFee` | soma da taxa de cada unidade pela [tabela de faixas](#taxa-da-shopee) | 145 | falta custo |
 | `contributionProfit` | receita − produção − taxa (só na variação) | 280 | falta custo |
 | `contributionMarginPct` | contribuição ÷ receita (só na variação) | 0,56 | falta custo ou sem receita |
 | `adsExpense` | gasto das campanhas do produto (só no produto) | 80 | nunca |
@@ -169,11 +168,35 @@ R$ 160.
 | `roas` | GMV direto ÷ gasto | 2 | sem gasto |
 | `breakEvenRoas` | receita ÷ (receita − produção − taxa), no produto e na variação | 1,7857 | falta custo, sem receita ou contribuição ≤ 0 |
 
-- Um custo é **completo** com filamento, energia, embalagem e percentual da taxa. Reserva de falha
-  vazia conta como 0.
+- Um custo é **completo** com filamento, energia e embalagem. Reserva de falha vazia conta como 0.
 - O `breakEvenRoas` considera o custo de produção. Abaixo dele, o anúncio tira mais do que a venda
   deixa.
 - As somas são feitas em centavos; percentuais e ROAS saem com 4 casas.
+
+## Taxa da Shopee
+
+A taxa não é cadastrada. Cada unidade vendida paga a faixa do preço que o comprador pagou por ela.
+
+| Preço da unidade | Percentual | Valor fixo | Exemplo |
+| --- | --- | --- | --- |
+| até R$ 79,99 | 20% | R$ 4,50 | 20,90 → 8,68; 79,99 → 20,50 |
+| de R$ 80,00 a R$ 99,99 | 14% | R$ 16,00 | 80,00 → 27,20 |
+| de R$ 100,00 a R$ 199,99 | 14% | R$ 20,00 | 100,00 → 34,00 |
+| a partir de R$ 200,00 | 14% | R$ 26,00 | 200,00 → 54,00 |
+
+```mermaid
+flowchart TD
+    I["item vendido"] --> Z{"preço é 0?"}
+    Z -->|"sim"| N["sem taxa"]
+    Z -->|"não"| F["faixa do preço da unidade"]
+    F --> P["percentual x preço,<br/>ao centavo, meio centavo para cima"]
+    P --> X["+ valor fixo"]
+    X --> Q["x quantidade"]
+    Q --> S["soma na variação e no produto"]
+```
+
+Duas unidades a R$ 25,90 pagam 2 × (5,18 + 4,50) = 19,36. Uma a 79,99 e uma a 80,00 pagam
+20,50 + 27,20 = 47,70. A tabela atual vale também para vendas antigas.
 
 ## De quem é cada venda
 
@@ -373,7 +396,7 @@ Descontando o gasto sem produto, os produtos com custo deixam 150 − 30 = 120. 
 
 ## O que a conta não sabe
 
-- A taxa é estimada pelo percentual cadastrado; o repasse real exige uma permissão que o app não tem.
+- A taxa é estimada pela tabela de faixas; o repasse real exige uma permissão que o app não tem.
 - O custo de hoje vale para vendas passadas.
 - Vouchers, frete e devoluções posteriores não entram.
 - O gasto em ads é informado por produto e não é dividido por variação.
@@ -401,6 +424,7 @@ Os caminhos partem de `src/modules/profitability`.
 | quais produtos entram e montagem da análise | `domain/analysis.ts` |
 | contas de receita, custo, taxa, lucro e estado | `domain/profit.ts` |
 | ligação da venda à variação e itens a preço 0 | `domain/sales.ts` |
+| tabela de faixas da taxa da Shopee | `domain/shopee-fee.ts` |
 | dono do gasto em ads | `domain/ad-attribution.ts` |
 | `complete` | `domain/completeness.ts` |
 | diagnósticos | `domain/diagnosis.ts` |

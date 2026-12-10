@@ -37,7 +37,8 @@ export const LEGEND = {
   revenue: 'Receita bruta em reais: preço com desconto vezes quantidade',
   productionCost:
     'Custo de produção em reais: filamento, energia, embalagem e reserva de falha, vezes unidades',
-  shopeeFee: 'Taxa Shopee em reais: percentual cadastrado vezes a receita',
+  shopeeFee:
+    'Taxa Shopee em reais, estimada pela tabela de faixas: a taxa de cada unidade pelo preço pago por ela',
   adsExpense: 'Gasto em ads em reais',
   netProfit: 'Lucro em reais: receita menos produção, taxa e ads',
   marginPct: 'Lucro dividido pela receita, como fração (0.2 é 20%)',
@@ -67,7 +68,7 @@ export const LEGEND = {
 };
 
 export const LIMITATIONS = [
-  'A taxa Shopee é estimada pelo percentual cadastrado, não pelo repasse real',
+  'A taxa Shopee é estimada pela tabela de faixas, não pelo repasse real',
   'O custo cadastrado hoje vale também para vendas passadas',
   'Vouchers, frete e devoluções posteriores não entram na conta',
   'O gasto em ads é informado por produto e não é dividido por variação',

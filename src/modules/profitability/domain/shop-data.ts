@@ -5,7 +5,6 @@ export interface UnitCost {
   energyCost: number;
   packagingCost: number;
   failureReserve: number;
-  shopeeFeePct: number;
 }
 
 export interface CatalogVariant {
@@ -13,6 +12,8 @@ export interface CatalogVariant {
   name: string | null;
   isActive: boolean;
   stockAvailable: number;
+  price: number | null;
+  originalPrice: number | null;
   cost: UnitCost | null;
 }
 
@@ -37,6 +38,8 @@ export interface SoldItem {
   modelName: string | null;
   quantity: number;
   price: number;
+  originalPrice: number | null;
+  promotionType: string | null;
   soldAt: Date;
 }
 

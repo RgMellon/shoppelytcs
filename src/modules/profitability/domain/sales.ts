@@ -1,5 +1,6 @@
 import { cents, sum } from './money';
 import { instantsOf } from './period';
+import { unitFeeCents } from './shopee-fee';
 import type { CatalogProduct, DayRange, SoldItem } from './shop-data';
 
 export interface VariantSales {
@@ -8,6 +9,7 @@ export interface VariantSales {
   units: number;
   revenueCents: number;
   freeUnits: number;
+  feeCents: number;
 }
 
 export function soldWithin(items: SoldItem[], window: DayRange) {
@@ -33,6 +35,10 @@ export function variantSales(
       units: sum(priced, (item) => item.quantity),
       revenueCents: sum(priced, (item) => cents(item.price) * item.quantity),
       freeUnits: sum(free, (item) => item.quantity),
+      feeCents: sum(
+        priced,
+        (item) => unitFeeCents(cents(item.price)) * item.quantity,
+      ),
     };
   });
 }

@@ -5,7 +5,7 @@ import {
   type Product,
   type Variant,
 } from '../../domain/product';
-import { isCompleteCost } from '../../domain/product-cost';
+import { filamentCost, isCompleteCost } from '../../domain/product-cost';
 import type { CatalogAccess } from '../catalog-access';
 
 export class ReadCatalogUseCase {
@@ -36,19 +36,21 @@ function toProduct(product: Product) {
   };
 }
 
-function toVariant({ modelId, name, isActive, stockAvailable, cost }: Variant) {
+function toVariant(variant: Variant) {
+  const { cost } = variant;
   return {
-    modelId,
-    name,
-    isActive,
-    stockAvailable,
+    modelId: variant.modelId,
+    name: variant.name,
+    isActive: variant.isActive,
+    stockAvailable: variant.stockAvailable,
+    price: variant.price,
+    originalPrice: variant.originalPrice,
     cost: isCompleteCost(cost)
       ? {
-          filamentCost: cost!.filamentCost!,
+          filamentCost: filamentCost(cost!)!,
           energyCost: cost!.energyCost!,
           packagingCost: cost!.packagingCost!,
           failureReserve: cost!.failureReserve ?? 0,
-          shopeeFeePct: cost!.shopeeFeePct!,
         }
       : null,
   };

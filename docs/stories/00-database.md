@@ -68,11 +68,13 @@ PostgreSQL. Todas as tabelas usam UUID como PK. Timestamps em UTC.
 |---|---|---|
 | id | uuid PK | |
 | variant_id | uuid FK → product_variants.id unique | um custo por variação |
-| filament_cost | numeric(10,2) | custo do filamento por unidade |
+| filament_cost | numeric(10,2) | sem uso: o valor é calculado das gramas |
+| filament_grams | numeric(10,2) | gramas de filamento por venda |
+| filament_price_per_kg | numeric(10,2) | preço do quilo do filamento |
 | energy_cost | numeric(10,2) | custo de energia por impressão |
 | packaging_cost | numeric(10,2) | custo de embalagem |
 | failure_reserve | numeric(10,2) | reserva para falhas de impressão |
-| shopee_fee_pct | numeric(5,4) | taxa da Shopee ex: 0.14 = 14% |
+| shopee_fee_pct | numeric(5,4) | sem uso: a taxa é calculada pela tabela de faixas |
 | ads_cost | numeric(10,2) | custo médio de ads por unidade (opcional) |
 | notes | text | observações livres |
 | created_at | timestamptz default now() | |

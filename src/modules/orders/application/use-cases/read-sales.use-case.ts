@@ -35,6 +35,8 @@ export class ReadSalesUseCase {
             modelName: item.modelName,
             quantity: item.quantity,
             price: item.discountedPrice,
+            originalPrice: item.originalPrice,
+            promotionType: item.promotionType,
             soldAt: order.createTime,
           })),
         ),
