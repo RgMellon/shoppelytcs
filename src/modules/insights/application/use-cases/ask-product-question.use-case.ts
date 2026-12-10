@@ -1,4 +1,5 @@
 import { dayOf } from '../../../../common/calendar/sao-paulo-calendar';
+import { wordsOf } from '../../../../common/text';
 import { ProductNotFoundError } from '../../../../common/errors/catalog.errors';
 import {
   InvalidQuestionPeriodError,
@@ -25,7 +26,6 @@ import {
   findByName,
   suggestByWord,
   unwrittenWords,
-  wordsOf,
 } from '../../domain/product-match';
 import {
   adsView,

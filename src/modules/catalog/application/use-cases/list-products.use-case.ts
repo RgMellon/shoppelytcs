@@ -12,6 +12,7 @@ import type { CatalogAccess } from '../catalog-access';
 
 export interface ListProductsInput extends PageRequest {
   status?: StatusFilter;
+  search?: string;
 }
 
 export interface ProductOverview {
@@ -30,12 +31,13 @@ export class ListProductsUseCase {
 
   async execute(
     userId: string,
-    { status, page, pageSize }: ListProductsInput,
+    { status, search, page, pageSize }: ListProductsInput,
   ): Promise<Page<ProductOverview>> {
     const owner = await this.access.ownerOf(userId);
     if (!owner) return { items: [], page, pageSize, total: 0 };
     const { products, total } = await this.catalog.findProducts(owner, {
       status,
+      search,
       skip: offsetOf({ page, pageSize }),
       take: pageSize,
     });

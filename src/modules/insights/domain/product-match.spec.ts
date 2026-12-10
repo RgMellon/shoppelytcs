@@ -1,9 +1,5 @@
-import {
-  findByName,
-  suggestByWord,
-  unwrittenWords,
-  wordsOf,
-} from './product-match';
+import { wordsOf } from '../../../common/text';
+import { findByName, suggestByWord, unwrittenWords } from './product-match';
 
 const named = (...names: string[]) => names.map((name) => ({ name }));
 const namesOf = (found: { name: string }[]) => found.map((item) => item.name);
