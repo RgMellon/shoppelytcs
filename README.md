@@ -56,9 +56,17 @@ A API não sobe sem as variáveis do `.env.example`. Toda rota exige `Authorizat
 
 A API responde em `http://localhost:3000`. Para usar outra porta, defina `PORT` no terminal: `PORT=3001 yarn start:dev`.
 
+### Integração com o front
+
+`CORS_ORIGINS` lista, separados por vírgula, os endereços do front liberados no navegador (local: `http://localhost:8080`). Vazio desliga o CORS.
+
+- [Guia de integração, módulo a módulo](docs/fluxos/README.md)
+- [Autenticação e conexão com a loja](docs/fluxos/auth-fluxo.md)
+- [Contrato da API](docs/fluxos/api-contrato.md)
+
 ### Conectar a loja Shopee
 
-Enquanto não há frontend, a conexão é concluída à mão:
+Com o front, o fluxo está em [auth-fluxo.md](docs/fluxos/auth-fluxo.md). Sem ele, a conexão é concluída à mão:
 
 1. `POST /auth/register` e `POST /auth/login` para obter o `accessToken`.
 2. `GET /auth/shopee` devolve a `url` de autorização, válida por 5 minutos.

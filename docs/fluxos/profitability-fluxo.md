@@ -439,6 +439,6 @@ Os caminhos partem de `src/modules/profitability`.
 As regras são testadas nos arquivos `*.spec.ts` dentro de `domain/` e `application/`; as rotas, em
 `test/profitability-*.e2e-spec.ts`.
 
-Decisões: [ADR-022](adrs/ADR-022-profitability-sem-tabela.md),
-[ADR-023](adrs/ADR-023-leitura-entre-modulos.md) e
-[ADR-024](adrs/ADR-024-contrato-de-profitability.md).
+Decisões: [ADR-022](../adrs/ADR-022-profitability-sem-tabela.md),
+[ADR-023](../adrs/ADR-023-leitura-entre-modulos.md) e
+[ADR-024](../adrs/ADR-024-contrato-de-profitability.md).
