@@ -1,6 +1,6 @@
 # shopeelytics
 
-API em NestJS 11, TypeScript strict, Node 23.3.0 (`.nvmrc`), yarn.
+API em NestJS 11, TypeScript strict, Node 22 (`.nvmrc`), yarn.
 
 ## Comandos
 

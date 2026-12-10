@@ -25,7 +25,7 @@
 
 ### Pré-requisitos
 
-- Node.js 23.3.0 (versão fixada no `.nvmrc`)
+- Node.js 22 (versão fixada no `.nvmrc`)
 - Yarn
 - Docker com Docker Compose
 
