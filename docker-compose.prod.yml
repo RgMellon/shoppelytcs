@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET}
+      SHOPEE_STATE_SECRET: ${SHOPEE_STATE_SECRET}
+      SHOPEE_TOKEN_ENCRYPTION_KEY: ${SHOPEE_TOKEN_ENCRYPTION_KEY}
+      SHOPEE_PARTNER_ID: ${SHOPEE_PARTNER_ID}
+      SHOPEE_PARTNER_KEY: ${SHOPEE_PARTNER_KEY}
+      SHOPEE_REDIRECT_URL: ${SHOPEE_REDIRECT_URL}
+      SHOPEE_API_BASE_URL: ${SHOPEE_API_BASE_URL}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+    restart: always
