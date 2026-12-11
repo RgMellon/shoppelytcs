@@ -68,17 +68,41 @@ export function offerKey({
   return `${itemId}:${modelId ?? ''}`;
 }
 
-export function offersToCopy(source: SaleOffer[], refused: SaleOffer[]) {
+export interface SaleRecord {
+  sent: SaleOffer[];
+  rejected: RejectedOffer[];
+}
+
+export function offersToCopy(source: SaleOffer[], previous: SaleRecord) {
   const enabled = source.filter((offer) => offer.enabled);
   const present = new Set(enabled.map(offerKey));
+  const presentItems = new Set(enabled.map((offer) => offer.itemId));
+  const sentItems = new Set(previous.sent.map((offer) => offer.itemId));
+  const retried = previous.rejected.filter(
+    (offer) =>
+      !present.has(offerKey(offer)) &&
+      (presentItems.has(offer.itemId) || !sentItems.has(offer.itemId)),
+  );
   const valid: SaleOffer[] = [];
   const invalid: RejectedOffer[] = [];
-  for (const offer of [
-    ...enabled,
-    ...refused.filter((offer) => !present.has(offerKey(offer))),
-  ]) {
+  for (const offer of [...enabled, ...retried]) {
     if (offer.price > 0 && offer.stock > 0) valid.push(offer);
     else invalid.push({ ...offer, reason: 'no_price_or_stock' });
   }
   return { valid, invalid };
+}
+
+export function confirmed(record: SaleRecord, filled: SaleOffer[]): SaleRecord {
+  const present = new Set(
+    filled.filter((offer) => offer.enabled).map(offerKey),
+  );
+  return {
+    sent: record.sent.filter((offer) => present.has(offerKey(offer))),
+    rejected: [
+      ...record.rejected,
+      ...record.sent
+        .filter((offer) => !present.has(offerKey(offer)))
+        .map((offer) => ({ ...offer, reason: 'refused' })),
+    ],
+  };
 }

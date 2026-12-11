@@ -3,6 +3,7 @@ import { DomainError } from '../../../../common/errors/domain.error';
 import { ShopeeRequestFailedError } from '../../../../common/errors/shopee.errors';
 import type { SyncGuard } from '../../../../common/sync/sync-guard';
 import {
+  confirmed,
   offerKey,
   offersToCopy,
   type RejectedOffer,
@@ -20,6 +21,8 @@ import type {
   FlashSaleSession,
   FlashSaleSource,
 } from '../../domain/flash-sale.source';
+
+const SALE_NOT_FOUND = 'shop_flash_sale_not_exist';
 
 export type ReportFailure = (
   userId: string,
@@ -76,7 +79,16 @@ export class RepeatFlashSaleUseCase {
         (sale) => sale.id === pending && sale.itemCount > 0,
       );
       if (filled) {
-        return await finish({ status: 'created', flashSaleId: filled.id });
+        const record = confirmed(
+          await this.runs.recordOf(owner, filled.id),
+          await session.offers(filled.id),
+        );
+        await this.runs.forgetSale(owner, filled.id);
+        return await finish({
+          ...record,
+          status: 'created',
+          flashSaleId: filled.id,
+        });
       }
       if (saleOn(sales, day)) {
         return await finish({ status: 'already_exists' });
@@ -85,7 +97,7 @@ export class RepeatFlashSaleUseCase {
       const { valid, invalid } = origin
         ? offersToCopy(
             await session.offers(origin.id),
-            await this.runs.refusedIn(owner, origin.id),
+            await this.runs.recordOf(owner, origin.id),
           )
         : { valid: [], invalid: [] };
       if (!valid.length) {
@@ -99,8 +111,12 @@ export class RepeatFlashSaleUseCase {
         }
         saleId = await session.create(slotId);
       }
-      await this.runs.update(runId, { flashSaleId: saleId });
-      const refused = await this.fill(session, owner, saleId, valid, !!pending);
+      await this.runs.update(runId, {
+        flashSaleId: saleId,
+        sent: valid,
+        rejected: invalid,
+      });
+      const refused = await this.fill(session, owner, saleId, valid);
       const rejected: RejectedOffer[] = [...invalid, ...refused];
       const left = new Set(refused.map(offerKey));
       const sent = valid.filter((offer) => !left.has(offerKey(offer)));
@@ -109,11 +125,17 @@ export class RepeatFlashSaleUseCase {
         return await finish({
           status: 'failed',
           errorCode: 'no_item_accepted',
-          flashSaleId: null,
+          sent,
           rejected,
         });
       }
-      return await finish({ status: 'created', sent, rejected });
+      await this.runs.forgetSale(owner, saleId);
+      return await finish({
+        status: 'created',
+        flashSaleId: saleId,
+        sent,
+        rejected,
+      });
     } catch (error) {
       await finish({ status: 'failed', errorCode: codeOf(error) });
       throw error;
@@ -125,7 +147,6 @@ export class RepeatFlashSaleUseCase {
     owner: Owner,
     saleId: string,
     offers: SaleOffer[],
-    resumed: boolean,
   ): Promise<RejectedOffer[]> {
     try {
       const refusals = await session.add(saleId, offers);
@@ -138,7 +159,7 @@ export class RepeatFlashSaleUseCase {
         return refusal ? [{ ...offer, reason: refusal.reason }] : [];
       });
     } catch (error) {
-      if (resumed && answeredByShopee(error)) {
+      if (answeredByShopee(error)) {
         await this.discard(session, owner, saleId);
       }
       throw error;
@@ -150,9 +171,11 @@ export class RepeatFlashSaleUseCase {
     owner: Owner,
     saleId: string,
   ) {
-    await session.delete(saleId).catch((error) => {
-      if (!answeredByShopee(error)) throw error;
-    });
+    try {
+      await session.delete(saleId);
+    } catch (error) {
+      if (codeOf(error) !== SALE_NOT_FOUND) return;
+    }
     await this.runs.forgetSale(owner, saleId);
   }
 }

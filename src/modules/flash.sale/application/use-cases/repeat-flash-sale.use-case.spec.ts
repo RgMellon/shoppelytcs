@@ -51,11 +51,9 @@ class Runs implements FlashSaleRepository {
       this.rows.some((r) => r.targetDay === day && r.status === 'created'),
     );
   }
-  refusedIn(_: Owner, saleId: string) {
-    const row = this.rows.find(
-      (r) => r.flashSaleId === saleId && r.status === 'created',
-    );
-    return Promise.resolve(row?.rejected ?? []);
+  recordOf(_: Owner, saleId: string) {
+    const row = this.rows.findLast((r) => r.flashSaleId === saleId);
+    return Promise.resolve(row ?? { sent: [], rejected: [] });
   }
   isAutomated() {
     return Promise.resolve(false);
@@ -111,6 +109,7 @@ describe('RepeatFlashSaleUseCase', () => {
   let refusals: Refusal[];
   let addError: Error | null;
   let created: number;
+  let deleteError: Error | null;
 
   const session: FlashSaleSession = {
     shopId: 55n,
@@ -123,7 +122,10 @@ describe('RepeatFlashSaleUseCase', () => {
       added.push({ saleId, offers: sent });
       return Promise.resolve(refusals);
     },
-    delete: (id) => Promise.resolve(void deleted.push(id)),
+    delete: (id) => {
+      if (deleteError) return Promise.reject(deleteError);
+      return Promise.resolve(void deleted.push(id));
+    },
   };
 
   const useCase = () =>
@@ -152,6 +154,7 @@ describe('RepeatFlashSaleUseCase', () => {
     refusals = [];
     addError = null;
     created = 0;
+    deleteError = null;
   });
 
   it('copies the enabled offers of the latest sale', async () => {
@@ -236,27 +239,85 @@ describe('RepeatFlashSaleUseCase', () => {
     await first;
   });
 
-  it('fills the sale it had already created', async () => {
+  const loseReply = async () => {
     addError = new ShopeeRequestFailedError();
     await expect(useCase().execute('ana')).rejects.toThrow();
     addError = null;
+  };
+
+  it('fills the sale it had already created', async () => {
+    await loseReply();
 
     const run = await useCase().execute('ana');
 
     expect(created).toBe(1);
     expect(added[0].saleId).toBe('new-1');
     expect(run!.status).toBe('created');
+    expect(deleted).toEqual([]);
   });
 
-  it('drops a resumed sale that Shopee refuses, so the next run starts over', async () => {
-    addError = new ShopeeRequestFailedError('error_server');
-    await expect(useCase().execute('ana')).rejects.toThrow();
+  it('records what a sale filled without a reply holds and refused', async () => {
+    await loseReply();
+    sales.push(sale('new-1', '2026-12-12', { type: 1 }));
+    offers['new-1'] = [offer('a')];
+
+    const run = await useCase().execute('ana');
+
+    expect(run!.sent).toEqual([offer('a')]);
+    expect(run!.rejected).toMatchObject([{ modelId: 'b' }]);
+  });
+
+  it('answers already_exists once a resumed sale was completed', async () => {
+    await loseReply();
+    await useCase().execute('ana');
+    sales.push(sale('new-1', '2026-12-12', { type: 1 }));
+
+    expect((await useCase().execute('ana'))!.status).toBe('already_exists');
+  });
+
+  it('does not bring back an item the merchant removed', async () => {
+    refusals = [{ itemId: '100', modelId: 'b', reason: 'out of stock' }];
+    await useCase().execute('ana');
+    sales = [sale('new-1', '2026-12-11')];
+    offers['new-1'] = [offer('c', { itemId: '300' })];
+    refusals = [];
+
+    await useCase().execute('ana');
+
+    expect(added[1].offers).toEqual([offer('c', { itemId: '300' })]);
+  });
+
+  it('deletes its sale when Shopee refuses the whole request', async () => {
+    addError = new ShopeeRequestFailedError('error_param');
     await expect(useCase().execute('ana')).rejects.toThrow();
     addError = null;
 
     await useCase().execute('ana');
 
     expect(deleted).toEqual(['new-1']);
+    expect(added[0].saleId).toBe('new-2');
+  });
+
+  it('keeps the id of a sale it could not delete and tries again', async () => {
+    refusals = [{ itemId: '100', modelId: null, reason: 'banned' }];
+    deleteError = new ShopeeRequestFailedError('error_server');
+    await useCase().execute('ana');
+    deleteError = null;
+
+    await useCase().execute('ana');
+
+    expect(created).toBe(1);
+    expect(deleted).toEqual(['new-1']);
+  });
+
+  it('forgets a sale that no longer exists', async () => {
+    addError = new ShopeeRequestFailedError('shop_flash_sale_not_exist');
+    deleteError = addError;
+    await expect(useCase().execute('ana')).rejects.toThrow();
+    addError = deleteError = null;
+
+    await useCase().execute('ana');
+
     expect(added[0].saleId).toBe('new-2');
   });
 

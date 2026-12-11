@@ -52,7 +52,7 @@ A primeira pergunta vale só para o job. Pelo botão, uma oferta apagada pode se
 | Estoque | o número cadastrado na oferta, não o que sobrou das vendas |
 | Mudança de preço ou estoque | feita na Shopee, passa para os dias seguintes |
 | Item removido ou desativado na Shopee | não volta |
-| Item recusado pela Shopee | os outros entram; o recusado é tentado de novo no dia seguinte |
+| Item recusado pela Shopee | os outros entram; o recusado é tentado de novo no dia seguinte, a menos que o lojista remova o produto |
 | Item sem preço ou sem estoque | fica de fora e aparece nos recusados |
 | Amanhã já tem oferta | nada é alterado |
 | Oferta mais recente desativada | nada é criado, até haver uma oferta ativa mais nova |
@@ -74,7 +74,8 @@ A primeira pergunta vale só para o job. Pelo botão, uma oferta apagada pode se
 | --- | --- |
 | Shopee fora do ar ou erro | execução `failed` com o código; nova tentativa às 14h e 18h |
 | Autorização da loja vencida | nada é criado; sai no log |
-| Queda depois de criar e anotar o id | a execução seguinte completa a mesma oferta |
+| Shopee recusa o envio dos itens | a oferta vazia é apagada; se apagar também falhar, o id fica anotado para a próxima tentativa |
+| Queda ou falta de resposta depois de criar e anotar o id | a execução seguinte confere e completa a mesma oferta |
 | Queda entre criar e anotar o id | sobra uma oferta vazia, que a Shopee não lista; o dia pode ficar sem oferta e precisa de ajuste no Seller Center |
 
 Toda falha sai no log do servidor com o usuário, o dia e o código, sem token nem URL:

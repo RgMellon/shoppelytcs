@@ -65,8 +65,7 @@ O `200` não significa que a oferta foi criada: decida por `status`.
 | `failed` com `no_slot` | "A Shopee não tem horário disponível para amanhã." |
 | `failed` com outro código | "Não conseguimos criar a oferta. Tente de novo em alguns minutos." |
 
-`sentCount` conta variações, não produtos. Quando uma oferta que já tinha sido criada é apenas
-confirmada, ele vem `0`: mostre só "Oferta de {dia} criada."
+`sentCount` conta variações, não produtos.
 
 ## Estado da tela
 

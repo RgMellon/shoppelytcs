@@ -1,4 +1,4 @@
-import type { RejectedOffer, SaleOffer } from './flash-sale';
+import type { RejectedOffer, SaleOffer, SaleRecord } from './flash-sale';
 
 export const FLASH_SALE_REPOSITORY = Symbol('FLASH_SALE_REPOSITORY');
 
@@ -38,7 +38,7 @@ export interface FlashSaleRepository {
   unfinishedSaleId(owner: Owner, targetDay: string): Promise<string | null>;
   forgetSale(owner: Owner, flashSaleId: string): Promise<void>;
   wasCreated(owner: Owner, targetDay: string): Promise<boolean>;
-  refusedIn(owner: Owner, flashSaleId: string): Promise<SaleOffer[]>;
+  recordOf(owner: Owner, flashSaleId: string): Promise<SaleRecord>;
   lastRun(owner: Owner): Promise<FlashSaleRun | null>;
   isAutomated(userId: string): Promise<boolean>;
   setAutomation(userId: string, enabled: boolean): Promise<void>;

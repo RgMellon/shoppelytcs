@@ -1,6 +1,10 @@
 import type { Prisma, FlashSaleRun as Row } from '@prisma/client';
 import type { PrismaService } from '../../../../common/prisma/prisma.service';
-import type { RejectedOffer, SaleOffer } from '../../domain/flash-sale';
+import type {
+  RejectedOffer,
+  SaleOffer,
+  SaleRecord,
+} from '../../domain/flash-sale';
 import type {
   FlashSaleRepository,
   FlashSaleRun,
@@ -60,12 +64,12 @@ export class FlashSalePrismaRepository implements FlashSaleRepository {
     return count > 0;
   }
 
-  async refusedIn(owner: Owner, flashSaleId: string): Promise<SaleOffer[]> {
+  async recordOf(owner: Owner, flashSaleId: string): Promise<SaleRecord> {
     const row = await this.prisma.flashSaleRun.findFirst({
-      where: { ...owner, flashSaleId, status: 'created' },
+      where: { ...owner, flashSaleId },
       orderBy: { createdAt: 'desc' },
     });
-    return row ? toRun(row).rejected : [];
+    return row ? toRun(row) : { sent: [], rejected: [] };
   }
 
   async lastRun(owner: Owner) {

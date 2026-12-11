@@ -22,7 +22,8 @@ import type {
 } from '../../domain/flash-sale.source';
 
 const PATH = '/api/v2/shop_flash_sale';
-const PAGE = { offset: '0', limit: '100' };
+const PAGE_SIZE = 100;
+const MAX_OFFSET = 1000;
 const SLOT_MARGIN_MS = 60_000;
 
 type Gateway = Pick<ShopeeShopGateway, 'session'>;
@@ -49,11 +50,18 @@ export class ShopeeFlashSaleApi implements FlashSaleSource {
   }
 
   private async sales(session: ShopSession): Promise<FlashSale[]> {
-    const response = await this.get(session, 'get_shop_flash_sale_list', {
-      type: '0',
-      ...PAGE,
-    });
-    return records(response.flash_sale_list ?? []).map(toSale);
+    const sales: FlashSale[] = [];
+    for (let offset = 0; offset <= MAX_OFFSET; offset += PAGE_SIZE) {
+      const response = await this.get(session, 'get_shop_flash_sale_list', {
+        type: '0',
+        offset: String(offset),
+        limit: String(PAGE_SIZE),
+      });
+      const page = records(response.flash_sale_list ?? []).map(toSale);
+      sales.push(...page);
+      if (page.length < PAGE_SIZE) break;
+    }
+    return sales;
   }
 
   private async offers(
@@ -62,7 +70,8 @@ export class ShopeeFlashSaleApi implements FlashSaleSource {
   ): Promise<SaleOffer[]> {
     const response = await this.get(session, 'get_shop_flash_sale_items', {
       flash_sale_id: saleId,
-      ...PAGE,
+      offset: '0',
+      limit: String(PAGE_SIZE),
     });
     const items = records(response.item_info ?? []);
     const models = records(response.models ?? []);
@@ -85,7 +94,12 @@ export class ShopeeFlashSaleApi implements FlashSaleSource {
       ...items
         .filter((item) => !withModels.has(integer(item.item_id)))
         .map((item) =>
-          toOffer(item, null, item.item_status, optionalText(item.item_name)),
+          toOffer(
+            item,
+            null,
+            item.item_status ?? item.status,
+            optionalText(item.item_name),
+          ),
         ),
     ];
   }

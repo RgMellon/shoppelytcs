@@ -171,4 +171,32 @@ describe('Flash sales (e2e)', () => {
 
     expect(client.writes()).toEqual([]);
   });
+
+  it('reads every page of sales and a product with no variation', async () => {
+    const older = Array.from({ length: 100 }, (_, index) => ({
+      id: index + 1,
+      day: addDays(today, index - 200),
+      type: 3,
+      models,
+    }));
+    fake.sales = [...older, { id: 500, day: today, type: 2, models }];
+    fake.plainItems = [
+      {
+        item_id: 200,
+        item_name: 'Plain',
+        status: 1,
+        input_promotion_price: 9.9,
+        campaign_stock: 2,
+      },
+    ];
+    const { bearer } = await client.connected();
+
+    const body = await view(bearer);
+
+    expect(body.current!.id).toBe('500');
+    expect(body.current!.offers).toMatchObject([
+      { itemId: '100' },
+      { itemId: '200', modelId: null, price: 9.9, stock: 2 },
+    ]);
+  });
 });

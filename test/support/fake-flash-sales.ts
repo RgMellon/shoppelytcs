@@ -20,6 +20,7 @@ export class FakeFlashSales {
   sales: FakeSale[] = [];
   slots: { id: number; day: string }[] = [];
   rejects: number[] = [];
+  plainItems: Record<string, unknown>[] = [];
   failing: string | null = null;
   private nextId = 900;
 
@@ -34,9 +35,11 @@ export class FakeFlashSales {
 
   private respond(endpoint: string, call: FakeCall): unknown {
     if (endpoint === 'get_shop_flash_sale_list') {
+      const offset = Number(call.query.offset);
       return {
         flash_sale_list: this.sales
           .filter((sale) => sale.models.length > 0)
+          .slice(offset, offset + Number(call.query.limit))
           .map((sale) => ({
             flash_sale_id: sale.id,
             timeslot_id: this.slotOf(sale.day),
@@ -51,10 +54,13 @@ export class FakeFlashSales {
     if (endpoint === 'get_shop_flash_sale_items') {
       const sale = this.sale(Number(call.query.flash_sale_id));
       return {
-        item_info: [...new Set(sale.models.map((m) => m.itemId))].map((id) => ({
-          item_id: id,
-          item_name: `Item ${id}`,
-        })),
+        item_info: [
+          ...[...new Set(sale.models.map((m) => m.itemId))].map((id) => ({
+            item_id: id,
+            item_name: `Item ${id}`,
+          })),
+          ...this.plainItems,
+        ],
         models: sale.models.map((m) => ({
           item_id: m.itemId,
           model_id: m.modelId,
