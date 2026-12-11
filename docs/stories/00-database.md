@@ -70,7 +70,6 @@ PostgreSQL. Todas as tabelas usam UUID como PK. Timestamps em UTC.
 | variant_id | uuid FK → product_variants.id unique | um custo por variação |
 | unit_cost | numeric(10,2) | custo de uma unidade: produzir ou comprar |
 | packaging_cost | numeric(10,2) | custo de embalagem |
-| filament_cost, filament_grams, filament_price_per_kg, energy_cost, failure_reserve, shopee_fee_pct, ads_cost | numeric | sem uso desde o custo unitário; saem na próxima migração |
 | notes | text | observações livres |
 | created_at | timestamptz default now() | |
 | updated_at | timestamptz default now() | |
@@ -179,11 +178,9 @@ PostgreSQL. Todas as tabelas usam UUID como PK. Timestamps em UTC.
 ## Domínio: Profitability
 
 > Sem tabelas próprias — lê de todos os outros domínios e calcula on-the-fly.
-> Resultados podem ser cacheados futuramente em uma `profitability_snapshots` se performance exigir.
+> A tabela `profitability_snapshots` foi apagada (ADR-029): o lucro é sempre calculado na hora.
 
-### profitability_snapshots (futuro)
-| Coluna | Tipo | Descrição |
-|---|---|---|
+---|---|---|
 | id | uuid PK | |
 | user_id | uuid FK → users.id | |
 | item_id | bigint | |

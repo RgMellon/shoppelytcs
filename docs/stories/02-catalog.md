@@ -59,11 +59,11 @@ Produtos e variações sincronizados da Shopee, com cadastro de custos de produ�
 
 ### Critérios de aceite
 - Consigo cadastrar custo por variação individualmente
-- Campos: filamento, energia, embalagem, reserva de falha, taxa Shopee %, observações
+- Campos: custo da unidade, embalagem, observações
 - Se o produto não tem variações, cadastro no modelo padrão
 - Consigo atualizar um custo já cadastrado
 - Consigo ver quais variações têm custo completo e quais estão incompletas
-- Custo incompleto = qualquer campo obrigatório ausente (filamento, energia, embalagem, taxa Shopee)
+- Custo incompleto = custo da unidade ou embalagem ausente
 
 ### Tasks
 - [ ] Criar entidade `ProductCost` com TypeORM
