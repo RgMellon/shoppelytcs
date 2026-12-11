@@ -16,6 +16,7 @@ export interface FlashSale {
 export interface SaleOffer {
   itemId: string;
   modelId: string | null;
+  itemName: string | null;
   name: string | null;
   price: number;
   stock: number;

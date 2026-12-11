@@ -16,6 +16,7 @@ export namespace FlashSaleRunDto {
   export interface Rejected {
     itemId: string;
     modelId: string | null;
+    itemName: string | null;
     name: string | null;
     reason: string;
   }
@@ -27,11 +28,12 @@ export namespace FlashSaleRunDto {
       status: run.status,
       flashSaleId: run.flashSaleId,
       sentCount: run.sent.length,
-      rejected: run.rejected.map(({ itemId, modelId, name, reason }) => ({
-        itemId,
-        modelId,
-        name,
-        reason,
+      rejected: run.rejected.map((offer) => ({
+        itemId: offer.itemId,
+        modelId: offer.modelId,
+        itemName: offer.itemName,
+        name: offer.name,
+        reason: offer.reason,
       })),
       errorCode: run.errorCode,
       createdAt: run.createdAt,

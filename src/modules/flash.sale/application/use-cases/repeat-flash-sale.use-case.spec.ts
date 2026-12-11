@@ -92,6 +92,7 @@ const offer = (
 ): SaleOffer => ({
   itemId: '100',
   modelId,
+  itemName: 'Item',
   name: modelId,
   price: 19.9,
   stock: 3,

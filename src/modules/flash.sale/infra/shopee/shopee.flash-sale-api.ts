@@ -211,7 +211,8 @@ function toOffer(
   return {
     itemId: String(integer(row.item_id)),
     modelId: modelId === null ? null : String(modelId),
-    name: optionalText(row.model_name) ?? name,
+    itemName: optionalText(row.item_name) ?? name,
+    name: optionalText(row.model_name),
     price: optionalNumber(row.input_promotion_price) ?? 0,
     stock: optionalNumber(row.campaign_stock) ?? 0,
     purchaseLimit: optionalNumber(row.purchase_limit) ?? 0,
