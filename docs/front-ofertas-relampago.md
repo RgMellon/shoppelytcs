@@ -34,7 +34,9 @@ Aberto na primeira visita; depois fica recolhido, com o título sempre à vista.
 passam sozinhos para os próximos dias.
 
 **Bom saber:**
-- Se a oferta de amanhã já existe, não mexemos nela.
+- Se a oferta de amanhã já existe, não mexemos nela, e ela vira a base dos dias seguintes.
+- Produto novo só entra se você colocá-lo na oferta, na Shopee.
+- O estoque repetido é o que você reservou, mesmo que parte já tenha sido vendida.
 - Se a de amanhã já foi criada, altere **ela**; mudar só a de hoje não passa adiante.
 - Promoção especial de um dia também se repete. Volte o preço na oferta seguinte.
 - Se você desativar a oferta mais recente, paramos de criar.

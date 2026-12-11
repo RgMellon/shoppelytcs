@@ -54,7 +54,8 @@ A primeira pergunta vale só para o job. Pelo botão, uma oferta apagada pode se
 | Item removido ou desativado na Shopee | não volta |
 | Item recusado pela Shopee | os outros entram; o recusado é tentado de novo no dia seguinte, a menos que o lojista remova o produto |
 | Item sem preço ou sem estoque | fica de fora e aparece nos recusados |
-| Amanhã já tem oferta | nada é alterado |
+| Amanhã já tem oferta, mesmo feita à mão | não é sobrescrita; ela vira a base dos dias seguintes |
+| Produto novo na loja | só entra se estiver na oferta mais recente; cadastrá-lo na loja não basta |
 | Oferta mais recente desativada | nada é criado, até haver uma oferta ativa mais nova |
 | Oferta criada pelo job e apagada pelo lojista | o job não recria |
 | Automação desligada | o job não escreve nada; o botão continua funcionando e a oferta já criada fica |
