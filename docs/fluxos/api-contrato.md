@@ -688,6 +688,7 @@ interface Offer {
   itemId: string;
   modelId: string | null; // null: produto sem variação
   itemName: string | null;
+  itemImage: string | null; // miniatura do produto, link público da Shopee
   name: string | null;    // nome da variação
   price: number;
   stock: number;          // estoque reservado para a oferta

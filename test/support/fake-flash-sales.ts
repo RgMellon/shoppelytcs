@@ -58,6 +58,7 @@ export class FakeFlashSales {
           ...[...new Set(sale.models.map((m) => m.itemId))].map((id) => ({
             item_id: id,
             item_name: `Item ${id}`,
+            image: `img-${id}`,
           })),
           ...this.plainItems,
         ],

@@ -25,6 +25,7 @@ const PATH = '/api/v2/shop_flash_sale';
 const PAGE_SIZE = 100;
 const MAX_OFFSET = 1000;
 const SLOT_MARGIN_MS = 60_000;
+const IMAGE_URL = 'https://down-br.img.susercontent.com/file';
 
 type Gateway = Pick<ShopeeShopGateway, 'session'>;
 type ShopSession = Awaited<ReturnType<Gateway['session']>>;
@@ -81,6 +82,9 @@ export class ShopeeFlashSaleApi implements FlashSaleSource {
         optionalText(item.item_name),
       ]),
     );
+    const images = new Map(
+      items.map((item) => [integer(item.item_id), imageUrl(item.image)]),
+    );
     const withModels = new Set(models.map((model) => integer(model.item_id)));
     return [
       ...models.map((model) =>
@@ -89,6 +93,7 @@ export class ShopeeFlashSaleApi implements FlashSaleSource {
           integer(model.model_id),
           model.status,
           names.get(integer(model.item_id)) ?? null,
+          images.get(integer(model.item_id)) ?? null,
         ),
       ),
       ...items
@@ -99,6 +104,7 @@ export class ShopeeFlashSaleApi implements FlashSaleSource {
             null,
             item.item_status ?? item.status,
             optionalText(item.item_name),
+            imageUrl(item.image),
           ),
         ),
     ];
@@ -216,16 +222,23 @@ function toSale(sale: Payload): FlashSale {
   };
 }
 
+function imageUrl(value: unknown) {
+  const id = optionalText(value);
+  return id && `${IMAGE_URL}/${id}_tn`;
+}
+
 function toOffer(
   row: Payload,
   modelId: number | null,
   status: unknown,
   name: string | null,
+  itemImage: string | null,
 ): SaleOffer {
   return {
     itemId: String(integer(row.item_id)),
     modelId: modelId === null ? null : String(modelId),
     itemName: optionalText(row.item_name) ?? name,
+    itemImage,
     name: optionalText(row.model_name),
     price: optionalNumber(row.input_promotion_price) ?? 0,
     stock: optionalNumber(row.campaign_stock) ?? 0,

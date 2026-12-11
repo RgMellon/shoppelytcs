@@ -91,6 +91,7 @@ const offer = (
   itemId: '100',
   modelId,
   itemName: 'Item',
+  itemImage: null,
   name: modelId,
   price: 19.9,
   stock: 3,

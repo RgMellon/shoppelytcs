@@ -82,7 +82,8 @@ O `200` não significa que a oferta foi criada: decida por `status`.
 
 ## Oferta de hoje
 
-Agrupe `current.offers` por `itemId`. Mostre `itemName` e, em cada variação, `name`, preço
+Agrupe `current.offers` por `itemId`. Mostre a miniatura (`itemImage`, com um espaço reservado quando
+for `null`), `itemName` e, em cada variação, `name`, preço
 (`price`, em reais), estoque reservado (`stock`) e limite por compra (`purchaseLimit`; `0` é "sem
 limite"). A tela é só de leitura: não há edição de preço.
 

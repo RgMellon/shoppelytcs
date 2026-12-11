@@ -56,6 +56,7 @@ describe('Flash sales (e2e)', () => {
         {
           modelId: '11',
           itemName: 'Item 100',
+          itemImage: expect.stringMatching(/img-100_tn$/) as string,
           price: 19.9,
           stock: 3,
           purchaseLimit: 0,

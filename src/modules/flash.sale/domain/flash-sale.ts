@@ -17,6 +17,7 @@ export interface SaleOffer {
   itemId: string;
   modelId: string | null;
   itemName: string | null;
+  itemImage: string | null;
   name: string | null;
   price: number;
   stock: number;
