@@ -6,6 +6,7 @@ API em NestJS 11, TypeScript strict, Node 22 (`.nvmrc`), yarn.
 
 - `yarn start:dev` — sobe a API
 - `yarn build` · `yarn lint` · `yarn test` · `yarn test:e2e`
+- Criou ou recebeu migration? Aplique também no banco local (`yarn prisma migrate deploy`), conferindo antes que o `DATABASE_URL` aponta para o Docker local, nunca para produção
 - O e2e não roda na pipeline: é o seu feedback. Rode-o localmente (com `caffeinate -i`) antes de entregar mudança que toque rota, banco ou integração
 
 ## Arquitetura (invariantes)
