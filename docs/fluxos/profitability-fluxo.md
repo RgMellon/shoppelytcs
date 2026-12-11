@@ -158,7 +158,7 @@ Exemplo: 10 unidades a R$ 50, custos 3,50 + 1,50 + 2 + 0,50, ads de R$ 80 e GMV 
 | --- | --- | --- | --- |
 | `units` | unidades vendidas com preço maior que 0 | 10 | nunca |
 | `revenue` | preço com desconto × quantidade | 500 | nunca |
-| `productionCost` | (filamento + energia + embalagem + reserva de falha) × unidades | 75 | falta custo |
+| `productionCost` | (`unitCost` + `packagingCost`) × unidades | 75 | falta custo |
 | `shopeeFee` | soma da taxa de cada unidade pela [tabela de faixas](#taxa-da-shopee) | 145 | falta custo |
 | `contributionProfit` | receita − produção − taxa (só na variação) | 280 | falta custo |
 | `contributionMarginPct` | contribuição ÷ receita (só na variação) | 0,56 | falta custo ou sem receita |
@@ -168,7 +168,7 @@ Exemplo: 10 unidades a R$ 50, custos 3,50 + 1,50 + 2 + 0,50, ads de R$ 80 e GMV 
 | `roas` | GMV direto ÷ gasto | 2 | sem gasto |
 | `breakEvenRoas` | receita ÷ (receita − produção − taxa), no produto e na variação | 1,7857 | falta custo, sem receita ou contribuição ≤ 0 |
 
-- Um custo é **completo** com filamento, energia e embalagem. Reserva de falha vazia conta como 0.
+- Um custo é **completo** com `unitCost` e `packagingCost`; `0` vale.
 - O `breakEvenRoas` considera o custo de produção. Abaixo dele, o anúncio tira mais do que a venda
   deixa.
 - As somas são feitas em centavos; percentuais e ROAS saem com 4 casas.

@@ -24,36 +24,37 @@ sequenceDiagram
 
 ## Custo da variação
 
-O lojista informa as gramas e o preço do quilo; o valor do filamento é calculado na leitura e não é
-guardado. A taxa da Shopee não faz parte do custo: ela é calculada no
+Serve para qualquer ramo. O lojista informa dois valores por variação: `unitCost`, quanto custa ter
+uma unidade (produzir ou comprar), e `packagingCost`, a embalagem. A embalagem fica separada para um
+dia mostrar quanto se gasta com ela. A taxa da Shopee não faz parte do custo: ela é calculada no
 [lucro](profitability-fluxo.md#taxa-da-shopee).
 
 ```mermaid
 flowchart TD
-    B["PUT do custo"] --> X{"campo desconhecido,<br/>negativo ou com mais de 2 casas?"}
+    B["PUT do custo"] --> X{"campo desconhecido ou antigo,<br/>negativo ou com mais de 2 casas?"}
     X -->|"sim"| E["400"]
     X -->|"não"| V{"nenhum valor de custo?"}
     V -->|"sim"| E1["400 empty_cost"]
-    V -->|"não"| F{"só gramas ou só preço?"}
-    F -->|"sim"| E2["400 incomplete_filament"]
-    F -->|"não"| G["grava o custo inteiro:<br/>o que não veio fica null"]
-    G --> L["leitura calcula filamentCost<br/>gramas x preço do quilo / 1000"]
+    V -->|"não"| G["grava o custo inteiro:<br/>o que não veio fica null"]
 ```
 
-| Gramas | Preço do quilo | `filamentCost` |
+| `unitCost` | `packagingCost` | `isComplete` |
 | --- | --- | --- |
-| 35 | 68,00 | 2,38 |
-| 70 | 68,00 | 4,76 |
-| 1 | 5,00 | 0,01 (meio centavo para cima) |
-| `null` | `null` | `null` |
+| 89,90 | 2,00 | `true` |
+| 0 | 0 | `true` (brinde, sem embalagem) |
+| 10,00 | `null` | `false` |
+| `null` | 1,00 | `false` |
 
-- Um custo é completo (`isComplete`) com gramas, preço do quilo, energia e embalagem.
-- `filamentCost` e `shopeeFeePct` enviados no `PUT`, mesmo como `null`, retornam 400.
-- No kit, informe as gramas e a energia do kit inteiro.
-- As colunas `filament_cost` e `shopee_fee_pct` continuam no banco, sem uso.
+- Um custo é completo (`isComplete`) com `unitCost` e `packagingCost`; `0` vale.
+- Os campos do custo 3D (`filamentGrams`, `filamentPricePerKg`, `energyCost`, `failureReserve`,
+  `filamentCost`, `shopeeFeePct`) enviados no `PUT`, mesmo como `null`, retornam 400.
+- No kit, informe o custo do kit inteiro.
+- A migração `20261211200000_unit_cost` converteu o custo 3D: `unitCost` = gramas × preço do quilo
+  ÷ 1000 (meio centavo para cima) + energia + reserva de falha. As colunas antigas continuam no
+  banco, sem uso, até a próxima entrega apagá-las.
 
 | Regra | Arquivo em `src/modules/catalog` |
 | --- | --- |
-| custo completo e conta do filamento | `domain/product-cost.ts` |
-| gramas e preço juntos, corpo vazio | `application/use-cases/save-cost.use-case.ts` |
+| custo completo | `domain/product-cost.ts` |
+| corpo vazio | `application/use-cases/save-cost.use-case.ts` |
 | campos aceitos e limites | `interface/dto/cost.dto.ts` |

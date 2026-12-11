@@ -13,7 +13,6 @@ import {
 } from '../errors/auth.errors';
 import {
   EmptyCostError,
-  IncompleteFilamentError,
   ProductCostNotFoundError,
   ProductNotFoundError,
   VariantNotFoundError,
@@ -67,7 +66,6 @@ const STATUS_BY_ERROR = new Map<ErrorClass, HttpStatus>([
   [VariantNotFoundError, HttpStatus.NOT_FOUND],
   [ProductCostNotFoundError, HttpStatus.NOT_FOUND],
   [EmptyCostError, HttpStatus.BAD_REQUEST],
-  [IncompleteFilamentError, HttpStatus.BAD_REQUEST],
   [SyncAlreadyRunningError, HttpStatus.CONFLICT],
   [OrderNotFoundError, HttpStatus.NOT_FOUND],
   [InvalidDateRangeError, HttpStatus.BAD_REQUEST],

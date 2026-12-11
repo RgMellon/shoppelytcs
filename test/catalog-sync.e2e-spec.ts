@@ -158,7 +158,7 @@ describe('Catalog sync (e2e)', () => {
       where: { modelId: 11n },
     });
     await prisma.productCost.create({
-      data: { variantId: black.id, filamentCost: 5 },
+      data: { variantId: black.id, unitCost: 5 },
     });
 
     catalog.products = [

@@ -36,7 +36,7 @@ export const LEGEND = {
   units: 'Unidades vendidas com preço maior que 0',
   revenue: 'Receita bruta em reais: preço com desconto vezes quantidade',
   productionCost:
-    'Custo de produção em reais: filamento, energia, embalagem e reserva de falha, vezes unidades',
+    'Custo de produção em reais: custo da unidade informado pelo lojista mais a embalagem, vezes unidades',
   shopeeFee:
     'Taxa Shopee em reais, estimada pela tabela de faixas: a taxa de cada unidade pelo preço pago por ela',
   adsExpense: 'Gasto em ads em reais',

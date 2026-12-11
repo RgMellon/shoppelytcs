@@ -57,16 +57,18 @@ describe('product profit', () => {
     expect(found).toMatchObject({ units: 2, adsExpense: 3 });
   });
 
-  it('counts an empty failure reserve as zero', () => {
+  it('adds the packaging to the unit cost', () => {
     const data = shop({
       products: [
         product({
-          variants: [variant({ cost: { ...COST, failureReserve: 0 } })],
+          variants: [
+            variant({ cost: { ...COST, unitCost: 3.06, packagingCost: 1 } }),
+          ],
         }),
       ],
     });
 
-    expect(only(data).productionCost).toBe(70);
+    expect(only(data).productionCost).toBe(40.6);
   });
 
   it('charges each unit by the price paid for it', () => {
@@ -90,10 +92,8 @@ describe('product profit', () => {
 
   it('matches the reference week of the toothbrush holder', () => {
     const cost = {
-      filamentCost: 2.38,
-      energyCost: 0.18,
+      unitCost: 2.56,
       packagingCost: 1,
-      failureReserve: 0,
     };
     const data = shop({
       products: [
@@ -125,10 +125,8 @@ describe('product profit', () => {
     [-0.01, 'loss'],
   ])('classifies a profit of %s over 100 as %s', (profit, status) => {
     const free = {
-      filamentCost: 0,
-      energyCost: 0,
+      unitCost: 0,
       packagingCost: 0,
-      failureReserve: 0,
     };
     const data = shop({
       products: [product({ variants: [variant({ cost: free })] })],

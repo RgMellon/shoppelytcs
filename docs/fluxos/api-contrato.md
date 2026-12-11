@@ -310,18 +310,14 @@ Page<{
 
 ```ts
 interface Cost {
-  filamentCost: number | null;   // reais por unidade
-  energyCost: number | null;     // reais por unidade
-  packagingCost: number | null;  // reais por unidade
-  failureReserve: number | null; // reais por unidade
-  shopeeFeePct: number | null;   // fração: 0.14 = 14%
+  unitCost: number | null;      // reais por unidade: produzir ou comprar
+  packagingCost: number | null; // reais por unidade
   notes: string | null;
 }
 type CostView = Cost & { modelId: string; isComplete: boolean };
 ```
 
-`isComplete` exige `filamentCost`, `energyCost`, `packagingCost` e `shopeeFeePct`; `failureReserve` é
-opcional.
+`isComplete` exige `unitCost` e `packagingCost`; `0` conta como preenchido.
 
 | Rota | `200` | Erros |
 | --- | --- | --- |
@@ -332,7 +328,7 @@ opcional.
 #### Gravar custo
 
 ```json
-{ "filamentCost": 8, "energyCost": 1.5, "packagingCost": 2, "failureReserve": 0.5, "shopeeFeePct": 0.2, "notes": null }
+{ "unitCost": 89.9, "packagingCost": 2, "notes": null }
 ```
 
 | Regra | Valor |
@@ -340,7 +336,7 @@ opcional.
 | Substitui o custo inteiro | campo omitido vira `null` |
 | Ao menos um campo numérico | senão `400 empty_cost` (`notes` sozinho não conta) |
 | Valores em reais | de 0 a 99999999.99, até 2 casas |
-| `shopeeFeePct` | de 0 a 0.9999, até 4 casas; `14` é recusado |
+| Campos do custo 3D | `filamentGrams`, `filamentPricePerKg`, `energyCost`, `failureReserve`, `filamentCost`, `shopeeFeePct`: `400`, mesmo como `null` |
 | `notes` | até 2000 caracteres |
 | Campo desconhecido | `400`: **não** devolva `modelId` ou `isComplete` no corpo |
 

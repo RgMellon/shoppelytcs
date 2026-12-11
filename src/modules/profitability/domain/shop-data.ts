@@ -1,10 +1,8 @@
 export const SHOP_DATA = Symbol('SHOP_DATA');
 
 export interface UnitCost {
-  filamentCost: number;
-  energyCost: number;
+  unitCost: number;
   packagingCost: number;
-  failureReserve: number;
 }
 
 export interface CatalogVariant {
