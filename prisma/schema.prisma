@@ -21,6 +21,8 @@ model User {
   adCampaigns            AdCampaign[]
   adSyncLogs             AdSyncLog[]
   profitabilitySnapshots ProfitabilitySnapshot[]
+  flashSaleAutomation    FlashSaleAutomation?
+  flashSaleRuns          FlashSaleRun[]
 
   @@map("users")
 }
@@ -268,4 +270,32 @@ model ProfitabilitySnapshot {
   calculatedAt   DateTime? @map("calculated_at") @db.Timestamptz
 
   @@map("profitability_snapshots")
+}
+
+model FlashSaleAutomation {
+  userId    String   @id @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  enabled   Boolean  @default(false)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("flash_sale_automations")
+}
+
+model FlashSaleRun {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id])
+  shopId      BigInt    @map("shop_id")
+  targetDay   String    @map("target_day") @db.VarChar(10)
+  trigger     String    @db.VarChar(20)
+  status      String    @db.VarChar(20)
+  flashSaleId String?   @map("flash_sale_id") @db.VarChar(32)
+  sent        Json      @default("[]")
+  rejected    Json      @default("[]")
+  errorCode   String?   @map("error_code") @db.VarChar(100)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz
+
+  @@index([userId, shopId, createdAt], map: "idx_flash_sale_runs_owner")
+  @@map("flash_sale_runs")
 }

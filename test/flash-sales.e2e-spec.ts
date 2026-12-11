@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
+import { addDays, dayOf } from '../src/common/calendar/sao-paulo-calendar';
 import { createApp, resetDatabase, resetThrottle, signUp } from './support/app';
 import { FakeFlashSales } from './support/fake-flash-sales';
 import { FakeShopee } from './support/fake-shopee';
@@ -67,5 +68,50 @@ describe('Flash sales (e2e)', () => {
       .expect(403);
 
     expect(body.code).toBe('shopee_not_connected');
+  });
+
+  const today = dayOf(new Date());
+  const tomorrow = addDays(today, 1);
+
+  it('repeats the ongoing sale tomorrow and remembers the run', async () => {
+    fake.sales = [{ id: 1, day: today, type: 2, models }];
+    fake.slots = [{ id: 70, day: tomorrow }];
+    const { bearer } = await client.connected();
+
+    const { body } = await client
+      .call('post', bearer, '/flash-sales/repeat')
+      .expect(200);
+
+    expect(body).toMatchObject({
+      targetDay: tomorrow,
+      status: 'created',
+      sentCount: 1,
+    });
+    expect(client.writes().map((call) => call.body)).toEqual([
+      { timeslot_id: 70 },
+      {
+        flash_sale_id: 900,
+        items: [
+          {
+            item_id: 100,
+            purchase_limit: 0,
+            models: [{ model_id: 11, input_promo_price: 19.9, stock: 3 }],
+          },
+        ],
+      },
+    ]);
+    const view = await client
+      .call('get', bearer, '/flash-sales/current')
+      .expect(200);
+    expect(view.body.lastRun).toMatchObject({ status: 'created' });
+  });
+
+  it('answers 502 when Shopee fails', async () => {
+    fake.sales = [{ id: 1, day: today, type: 2, models }];
+    fake.slots = [{ id: 70, day: tomorrow }];
+    const { bearer } = await client.connected();
+    fake.failing = 'create_shop_flash_sale';
+
+    await client.call('post', bearer, '/flash-sales/repeat').expect(502);
   });
 });

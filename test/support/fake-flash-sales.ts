@@ -5,7 +5,13 @@ export interface FakeSale {
   day: string;
   type: number;
   status?: number;
-  models: { itemId: number; modelId: number; price: number; stock: number; status?: number }[];
+  models: {
+    itemId: number;
+    modelId: number;
+    price: number;
+    stock: number;
+    status?: number;
+  }[];
 }
 
 export const startOf = (day: string) => Date.parse(`${day}T03:00:00Z`) / 1000;
