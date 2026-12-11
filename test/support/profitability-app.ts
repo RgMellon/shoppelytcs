@@ -91,7 +91,6 @@ export class ProfitabilityShop {
       prisma.product.findMany({ orderBy: { id: 'asc' } }),
       prisma.order.findMany({ orderBy: { id: 'asc' } }),
       prisma.adCampaign.findMany({ orderBy: { id: 'asc' } }),
-      prisma.profitabilitySnapshot.count(),
     ]);
   }
 

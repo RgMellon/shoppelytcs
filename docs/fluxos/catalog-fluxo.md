@@ -49,9 +49,10 @@ flowchart TD
 - Os campos do custo 3D (`filamentGrams`, `filamentPricePerKg`, `energyCost`, `failureReserve`,
   `filamentCost`, `shopeeFeePct`) enviados no `PUT`, mesmo como `null`, retornam 400.
 - No kit, informe o custo do kit inteiro.
-- A migração `20261211200000_unit_cost` converteu o custo 3D: `unitCost` = gramas × preço do quilo
-  ÷ 1000 (meio centavo para cima) + energia + reserva de falha. As colunas antigas continuam no
-  banco, sem uso, até a próxima entrega apagá-las.
+- Os custos 3D que já existiam foram convertidos por `20261211200000_unit_cost`: `unitCost` = gramas
+  × preço do quilo ÷ 1000 (meio centavo para cima) + energia + reserva de falha. A migração
+  `20261211210000_drop_3d_cost_columns` apagou as colunas antigas. Motivos no
+  [ADR-029](../adrs/ADR-029-custo-unitario.md).
 
 | Regra | Arquivo em `src/modules/catalog` |
 | --- | --- |

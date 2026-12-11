@@ -8,21 +8,20 @@ datasource db {
 }
 
 model User {
-  id                     String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email                  String                  @unique @db.VarChar(255)
-  passwordHash           String                  @map("password_hash") @db.VarChar(255)
-  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt              DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  shopeeCredential       ShopeeCredential?
-  products               Product[]
-  catalogSyncStates      CatalogSyncState[]
-  orders                 Order[]
-  orderSyncLogs          OrderSyncLog[]
-  adCampaigns            AdCampaign[]
-  adSyncLogs             AdSyncLog[]
-  profitabilitySnapshots ProfitabilitySnapshot[]
-  flashSaleAutomation    FlashSaleAutomation?
-  flashSaleRuns          FlashSaleRun[]
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email               String               @unique @db.VarChar(255)
+  passwordHash        String               @map("password_hash") @db.VarChar(255)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  shopeeCredential    ShopeeCredential?
+  products            Product[]
+  catalogSyncStates   CatalogSyncState[]
+  orders              Order[]
+  orderSyncLogs       OrderSyncLog[]
+  adCampaigns         AdCampaign[]
+  adSyncLogs          AdSyncLog[]
+  flashSaleAutomation FlashSaleAutomation?
+  flashSaleRuns       FlashSaleRun[]
 
   @@map("users")
 }
@@ -243,27 +242,6 @@ model AdSyncLog {
 
   @@index([userId, shopId, createdAt], map: "idx_ad_sync_logs_owner")
   @@map("ad_sync_logs")
-}
-
-model ProfitabilitySnapshot {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId         String    @map("user_id") @db.Uuid
-  user           User      @relation(fields: [userId], references: [id])
-  itemId         BigInt?   @map("item_id")
-  modelId        BigInt?   @map("model_id")
-  periodStart    DateTime? @map("period_start") @db.Date
-  periodEnd      DateTime? @map("period_end") @db.Date
-  revenue        Decimal?  @db.Decimal(10, 2)
-  productionCost Decimal?  @map("production_cost") @db.Decimal(10, 2)
-  shopeeFee      Decimal?  @map("shopee_fee") @db.Decimal(10, 2)
-  adsExpense     Decimal?  @map("ads_expense") @db.Decimal(10, 2)
-  netProfit      Decimal?  @map("net_profit") @db.Decimal(10, 2)
-  marginPct      Decimal?  @map("margin_pct") @db.Decimal(6, 4)
-  status         String?   @db.VarChar(20)
-  diagnosis      String[]
-  calculatedAt   DateTime? @map("calculated_at") @db.Timestamptz
-
-  @@map("profitability_snapshots")
 }
 
 model FlashSaleAutomation {

@@ -14,8 +14,8 @@ Classifica cada produto em um estado e gera diagnóstico com motivo e recomenda�
 
 ```
 receita_bruta     = qty_vendida × preco_medio_venda
-custo_producao    = (filament_cost + energy_cost + packaging_cost + failure_reserve) × qty_vendida
-taxa_shopee       = shopee_fee_pct × receita_bruta
+custo_producao    = (unit_cost + packaging_cost) × qty_vendida
+taxa_shopee       = tabela de faixas pelo preço de cada venda (ver profitability-fluxo.md)
 gasto_ads         = soma de expense do AdDailyPerformance no período para campanhas do produto
 lucro_real        = receita_bruta - custo_producao - taxa_shopee - gasto_ads
 margem_pct        = lucro_real / receita_bruta × 100
@@ -129,6 +129,6 @@ roas_equilibrio   = 1 / (1 - shopee_fee_pct)
 ## Tabelas deste domínio
 Nenhuma na v1 — calcula on-the-fly.
 
-Futuramente: `profitability_snapshots` para cache de resultados.
+A tabela `profitability_snapshots` foi apagada (ADR-029).
 
 > Detalhes em `00-database.md`
