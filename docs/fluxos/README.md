@@ -19,6 +19,7 @@ flowchart LR
     B --> C["3. Orders"]
     C --> D["4. Ads"]
     D --> E["5. Profitability"]
+    E --> F["6. Ofertas relâmpago"]
 ```
 
 | Módulo | Ler | Entregar | Pronto quando |
@@ -28,6 +29,7 @@ flowchart LR
 | 3. Orders | [orders-fluxo.md](orders-fluxo.md); no contrato: Orders | sync, histórico de sync, resumo de vendas, lista com filtros, detalhe | o resumo muda com o período e avisa quando `complete` é `false` |
 | 4. Ads | [ads-fluxo.md](ads-fluxo.md); no contrato: Ads | sync, histórico, resumo, campanhas, desempenho por dia, saldo e alertas | lista vazia de alertas só aparece como "tudo bem" com `complete` e `balanceChecked` verdadeiros |
 | 5. Profitability | [profitability-fluxo.md](profitability-fluxo.md); no contrato: Profitability | resumo da loja, produtos por estado, detalhe por variação, alertas, exportar o relatório | `null` aparece como traço, nunca como zero |
+| 6. Ofertas relâmpago | [flash-sale-fluxo.md](flash-sale-fluxo.md); no contrato: Flash sales; [tela](../front-ofertas-relampago.md) | tela com explicação, interruptor, oferta de hoje e botão de repetir | ligar e desligar persiste e cada `status` tem sua mensagem |
 
 ## Regras para quem implementa
 

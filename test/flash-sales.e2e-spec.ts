@@ -1,7 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import type { App } from 'supertest/types';
-import type { CurrentFlashSaleDto } from '../src/modules/flash.sale/interface/dto/flash-sale.dto';
+import type {
+  CurrentFlashSaleDto,
+  FlashSaleRunDto,
+} from '../src/modules/flash.sale/interface/dto/flash-sale.dto';
 import { RunDueFlashSalesUseCase } from '../src/modules/flash.sale/application/use-cases/run-due-flash-sales.use-case';
 import { addDays, dayOf } from '../src/common/calendar/sao-paulo-calendar';
 import { createApp, resetDatabase, resetThrottle, signUp } from './support/app';
@@ -49,7 +52,15 @@ describe('Flash sales (e2e)', () => {
     expect(body.current).toMatchObject({
       id: '1',
       startsAt: '2026-12-11T03:00:00.000Z',
-      offers: [{ modelId: '11', price: 19.9, stock: 3, purchaseLimit: 0 }],
+      offers: [
+        {
+          modelId: '11',
+          itemName: 'Item 100',
+          price: 19.9,
+          stock: 3,
+          purchaseLimit: 0,
+        },
+      ],
     });
     expect(body.current!.offers).toHaveLength(1);
     expect(client.writes()).toEqual([]);
@@ -66,11 +77,11 @@ describe('Flash sales (e2e)', () => {
   it('refuses an account with no shop', async () => {
     const { bearer } = await signUp(app, 'sem@loja.com');
 
-    const { body } = await client
+    const response = await client
       .call('get', bearer, '/flash-sales/current')
       .expect(403);
 
-    expect((body as { code: string }).code).toBe('shopee_not_connected');
+    expect(response.body).toMatchObject({ code: 'shopee_not_connected' });
   });
 
   const today = dayOf(new Date());
@@ -81,9 +92,9 @@ describe('Flash sales (e2e)', () => {
     fake.slots = [{ id: 70, day: tomorrow }];
     const { bearer } = await client.connected();
 
-    const { body } = await client
-      .call('post', bearer, '/flash-sales/repeat')
-      .expect(200);
+    const body = (
+      await client.call('post', bearer, '/flash-sales/repeat').expect(200)
+    ).body as FlashSaleRunDto;
 
     expect(body).toMatchObject({
       targetDay: tomorrow,

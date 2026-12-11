@@ -17,6 +17,7 @@ Todas as rotas, com requisição, resposta e erros. Login e conexão com a loja,
 8. [Orders](#orders)
 9. [Ads](#ads)
 10. [Profitability](#profitability)
+11. [Flash sales](#flash-sales)
 
 ## Convenções
 
@@ -674,3 +675,57 @@ flowchart TD
     N -- "sim" --> T["mostrar traço, nunca R$ 0,00"]
     N -- "não" --> V["mostrar o valor"]
 ```
+
+## Flash sales
+
+Regras em [flash-sale-fluxo.md](flash-sale-fluxo.md). As três rotas pedem loja conectada: sem ela,
+`403`.
+
+```ts
+interface FlashSale { id: string; status: number; startsAt: string; endsAt: string } // status 1 = ativa, 2 = desativada
+
+interface Offer {
+  itemId: string;
+  modelId: string | null; // null: produto sem variação
+  itemName: string | null;
+  name: string | null;    // nome da variação
+  price: number;
+  stock: number;          // estoque reservado para a oferta
+  purchaseLimit: number;  // 0 = sem limite
+  enabled: boolean;
+}
+
+interface FlashSaleRun {
+  targetDay: string;
+  trigger: "manual" | "scheduled";
+  status: "running" | "created" | "already_exists" | "no_source" | "failed";
+  flashSaleId: string | null;
+  sentCount: number;      // variações enviadas
+  rejected: { itemId: string; modelId: string | null; itemName: string | null; name: string | null; reason: string }[];
+  errorCode: string | null; // "no_slot", "no_item_accepted" ou o código da Shopee
+  createdAt: string;
+}
+```
+
+### `GET /flash-sales/current`
+
+```ts
+{
+  current: (FlashSale & { offers: Offer[] }) | null; // oferta no ar
+  next: FlashSale | null;                            // próxima agendada
+  automation: { enabled: boolean };
+  lastRun: FlashSaleRun | null;
+}
+```
+
+Erros: `403`, `502`.
+
+### `PUT /flash-sales/automation`
+
+Corpo e resposta: `{ "enabled": boolean }`. Erros: `400`, `403`.
+
+### `POST /flash-sales/repeat`
+
+Sem corpo. Cria a oferta de amanhã e responde `200` com `FlashSaleRun`; decida pelo `status`, não
+pelo `200`. **Escreve na loja real.** Erros: `403`, `409` `sync_already_running` ou
+`shopee_shop_changed`, `502`.
