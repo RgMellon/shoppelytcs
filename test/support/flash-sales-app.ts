@@ -18,11 +18,7 @@ export function flashSalesClient(
     shopee.calls = [];
     return user;
   }
-  const call = (
-    method: 'get' | 'post' | 'put',
-    bearer: string,
-    path: string,
-  ) =>
+  const call = (method: 'get' | 'post' | 'put', bearer: string, path: string) =>
     request(app.getHttpServer())[method](path).set('Authorization', bearer);
   const writes = () => shopee.calls.filter((sent) => sent.method === 'POST');
   return { connected, call, writes };

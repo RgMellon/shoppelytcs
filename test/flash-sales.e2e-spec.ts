@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import type { App } from 'supertest/types';
+import type { CurrentFlashSaleDto } from '../src/modules/flash.sale/interface/dto/flash-sale.dto';
 import { RunDueFlashSalesUseCase } from '../src/modules/flash.sale/application/use-cases/run-due-flash-sales.use-case';
 import { addDays, dayOf } from '../src/common/calendar/sao-paulo-calendar';
 import { createApp, resetDatabase, resetThrottle, signUp } from './support/app';
@@ -30,6 +31,10 @@ describe('Flash sales (e2e)', () => {
     client = flashSalesClient(app, shopee, fake);
   });
 
+  const view = async (bearer: string) =>
+    (await client.call('get', bearer, '/flash-sales/current').expect(200))
+      .body as CurrentFlashSaleDto;
+
   const models = [
     { itemId: 100, modelId: 11, price: 19.9, stock: 3 },
     { itemId: 100, modelId: 12, price: 35.9, stock: 3, status: 0 },
@@ -39,25 +44,21 @@ describe('Flash sales (e2e)', () => {
     fake.sales = [{ id: 1, day: '2026-12-11', type: 2, models }];
     const { bearer } = await client.connected();
 
-    const { body } = await client
-      .call('get', bearer, '/flash-sales/current')
-      .expect(200);
+    const body = await view(bearer);
 
     expect(body.current).toMatchObject({
       id: '1',
       startsAt: '2026-12-11T03:00:00.000Z',
       offers: [{ modelId: '11', price: 19.9, stock: 3, purchaseLimit: 0 }],
     });
-    expect(body.current.offers).toHaveLength(1);
+    expect(body.current!.offers).toHaveLength(1);
     expect(client.writes()).toEqual([]);
   });
 
   it('answers null when nothing is on', async () => {
     const { bearer } = await client.connected();
 
-    const { body } = await client
-      .call('get', bearer, '/flash-sales/current')
-      .expect(200);
+    const body = await view(bearer);
 
     expect(body.current).toBeNull();
   });
@@ -69,7 +70,7 @@ describe('Flash sales (e2e)', () => {
       .call('get', bearer, '/flash-sales/current')
       .expect(403);
 
-    expect(body.code).toBe('shopee_not_connected');
+    expect((body as { code: string }).code).toBe('shopee_not_connected');
   });
 
   const today = dayOf(new Date());
@@ -102,10 +103,7 @@ describe('Flash sales (e2e)', () => {
         ],
       },
     ]);
-    const view = await client
-      .call('get', bearer, '/flash-sales/current')
-      .expect(200);
-    expect(view.body.lastRun).toMatchObject({ status: 'created' });
+    expect((await view(bearer)).lastRun).toMatchObject({ status: 'created' });
   });
 
   it('answers 502 when Shopee fails', async () => {
@@ -145,10 +143,7 @@ describe('Flash sales (e2e)', () => {
     await job();
 
     expect(client.writes()).toHaveLength(2);
-    const view = await client
-      .call('get', bearer, '/flash-sales/current')
-      .expect(200);
-    expect(view.body.automation).toEqual({ enabled: true });
+    expect((await view(bearer)).automation).toEqual({ enabled: true });
   });
 
   it('stops writing once turned off', async () => {
