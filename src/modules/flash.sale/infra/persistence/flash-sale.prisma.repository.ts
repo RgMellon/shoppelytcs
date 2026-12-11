@@ -75,6 +75,29 @@ export class FlashSalePrismaRepository implements FlashSaleRepository {
     });
     return row && toRun(row);
   }
+
+  async isAutomated(userId: string) {
+    const row = await this.prisma.flashSaleAutomation.findUnique({
+      where: { userId },
+    });
+    return row?.enabled ?? false;
+  }
+
+  async setAutomation(userId: string, enabled: boolean) {
+    await this.prisma.flashSaleAutomation.upsert({
+      where: { userId },
+      create: { userId, enabled },
+      update: { enabled },
+    });
+  }
+
+  async enabledUsers() {
+    const rows = await this.prisma.flashSaleAutomation.findMany({
+      where: { enabled: true },
+      select: { userId: true },
+    });
+    return rows.map((row) => row.userId);
+  }
 }
 
 function toRun(row: Row): FlashSaleRun {

@@ -6,6 +6,8 @@ import { PacerModule, SHOPEE_PACER } from '../../common/shopee/pacer.module';
 import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.gateway';
 import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
 import { GetCurrentFlashSaleUseCase } from './application/use-cases/get-current-flash-sale.use-case';
+import { RunDueFlashSalesUseCase } from './application/use-cases/run-due-flash-sales.use-case';
+import { SetFlashSaleAutomationUseCase } from './application/use-cases/set-flash-sale-automation.use-case';
 import { RepeatFlashSaleUseCase } from './application/use-cases/repeat-flash-sale.use-case';
 import {
   FLASH_SALE_REPOSITORY,
@@ -16,6 +18,7 @@ import {
   type FlashSaleSource,
 } from './domain/flash-sale.source';
 import { FlashSalePrismaRepository } from './infra/persistence/flash-sale.prisma.repository';
+import { FlashSaleScheduler } from './infra/scheduling/flash-sale.scheduler';
 import { ShopeeFlashSaleApi } from './infra/shopee/shopee.flash-sale-api';
 import { FlashSalesController } from './interface/flash-sales.controller';
 
@@ -23,6 +26,19 @@ import { FlashSalesController } from './interface/flash-sales.controller';
   imports: [ShopeeConnectionModule, PacerModule],
   controllers: [FlashSalesController],
   providers: [
+    FlashSaleScheduler,
+    {
+      provide: SetFlashSaleAutomationUseCase,
+      inject: [FLASH_SALE_REPOSITORY],
+      useFactory: (runs: FlashSaleRepository) =>
+        new SetFlashSaleAutomationUseCase(runs),
+    },
+    {
+      provide: RunDueFlashSalesUseCase,
+      inject: [FLASH_SALE_REPOSITORY, RepeatFlashSaleUseCase],
+      useFactory: (runs: FlashSaleRepository, repeat: RepeatFlashSaleUseCase) =>
+        new RunDueFlashSalesUseCase(runs, repeat),
+    },
     {
       provide: FLASH_SALE_SOURCE,
       inject: [ShopeeShopGateway, SHOPEE_PACER],

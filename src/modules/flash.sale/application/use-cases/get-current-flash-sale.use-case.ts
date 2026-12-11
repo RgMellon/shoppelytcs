@@ -20,6 +20,7 @@ export class GetCurrentFlashSaleUseCase {
         ),
       },
       next: nextSale(sales),
+      automation: { enabled: await this.runs.isAutomated(userId) },
       lastRun: await this.runs.lastRun({ userId, shopId: session.shopId }),
     };
   }

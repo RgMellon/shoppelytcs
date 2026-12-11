@@ -40,4 +40,7 @@ export interface FlashSaleRepository {
   wasCreated(owner: Owner, targetDay: string): Promise<boolean>;
   refusedIn(owner: Owner, flashSaleId: string): Promise<SaleOffer[]>;
   lastRun(owner: Owner): Promise<FlashSaleRun | null>;
+  isAutomated(userId: string): Promise<boolean>;
+  setAutomation(userId: string, enabled: boolean): Promise<void>;
+  enabledUsers(): Promise<string[]>;
 }

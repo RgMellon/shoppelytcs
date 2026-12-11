@@ -57,6 +57,15 @@ class Runs implements FlashSaleRepository {
     );
     return Promise.resolve(row?.rejected ?? []);
   }
+  isAutomated() {
+    return Promise.resolve(false);
+  }
+  setAutomation() {
+    return Promise.resolve();
+  }
+  enabledUsers() {
+    return Promise.resolve([]);
+  }
   lastRun() {
     return Promise.resolve(this.rows.at(-1) ?? null);
   }

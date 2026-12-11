@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import type { App } from 'supertest/types';
+import { RunDueFlashSalesUseCase } from '../src/modules/flash.sale/application/use-cases/run-due-flash-sales.use-case';
 import { addDays, dayOf } from '../src/common/calendar/sao-paulo-calendar';
 import { createApp, resetDatabase, resetThrottle, signUp } from './support/app';
 import { FakeFlashSales } from './support/fake-flash-sales';
@@ -113,5 +115,54 @@ describe('Flash sales (e2e)', () => {
     fake.failing = 'create_shop_flash_sale';
 
     await client.call('post', bearer, '/flash-sales/repeat').expect(502);
+  });
+
+  const job = () =>
+    app.get(RunDueFlashSalesUseCase, { strict: false }).execute();
+
+  it('is scheduled for 10, 14 and 18 in Sao Paulo', () => {
+    const cron = app
+      .get(SchedulerRegistry, { strict: false })
+      .getCronJob('flash-sale-repeat');
+
+    expect(cron.cronTime.source).toBe('0 10,14,18 * * *');
+    expect(cron.cronTime.timeZone).toBe('America/Sao_Paulo');
+  });
+
+  it('writes only for accounts that turned the automation on', async () => {
+    fake.sales = [{ id: 1, day: today, type: 2, models }];
+    fake.slots = [{ id: 70, day: tomorrow }];
+    const { bearer } = await client.connected();
+
+    await job();
+    expect(client.writes()).toEqual([]);
+
+    await client
+      .call('put', bearer, '/flash-sales/automation')
+      .send({ enabled: true })
+      .expect(200, { enabled: true });
+    await job();
+    await job();
+
+    expect(client.writes()).toHaveLength(2);
+    const view = await client
+      .call('get', bearer, '/flash-sales/current')
+      .expect(200);
+    expect(view.body.automation).toEqual({ enabled: true });
+  });
+
+  it('stops writing once turned off', async () => {
+    fake.sales = [{ id: 1, day: today, type: 2, models }];
+    fake.slots = [{ id: 70, day: tomorrow }];
+    const { bearer } = await client.connected();
+    const toggle = (enabled: unknown) =>
+      client.call('put', bearer, '/flash-sales/automation').send({ enabled });
+    await toggle(true).expect(200);
+    await toggle(false).expect(200);
+    await toggle('yes').expect(400);
+
+    await job();
+
+    expect(client.writes()).toEqual([]);
   });
 });

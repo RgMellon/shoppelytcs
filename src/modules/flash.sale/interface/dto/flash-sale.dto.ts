@@ -42,6 +42,7 @@ export namespace FlashSaleRunDto {
 export interface CurrentFlashSaleDto {
   current: (CurrentFlashSaleDto.Sale & { offers: SaleOffer[] }) | null;
   next: CurrentFlashSaleDto.Sale | null;
+  automation: { enabled: boolean };
   lastRun: FlashSaleRunDto | null;
 }
 
@@ -63,12 +64,14 @@ export namespace CurrentFlashSaleDto {
   export function from(view: {
     current: (FlashSale & { offers: SaleOffer[] }) | null;
     next: FlashSale | null;
+    automation: { enabled: boolean };
     lastRun: FlashSaleRun | null;
   }): CurrentFlashSaleDto {
-    const { current, next, lastRun } = view;
+    const { current, next, automation, lastRun } = view;
     return {
       current: current && { ...toSale(current), offers: current.offers },
       next: next && toSale(next),
+      automation,
       lastRun: lastRun && FlashSaleRunDto.from(lastRun),
     };
   }
