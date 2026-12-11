@@ -129,6 +129,16 @@ describe('Ads queries (e2e)', () => {
     expect(ids(await list(bearer, '?page=2&pageSize=3'))).toEqual(['903']);
   });
 
+  it('answers the same under /marketing, which ad blockers allow', async () => {
+    const { bearer } = await synced();
+
+    const result = await client.body<Campaigns>(
+      client.get(bearer, '/marketing/campaigns'),
+    );
+
+    expect(ids(result)).toEqual(ids(await list(bearer)));
+  });
+
   it('filters by the exact status', async () => {
     const { bearer } = await synced();
 

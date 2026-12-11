@@ -28,7 +28,8 @@ import { SyncAdsDto } from './dto/sync-ads.dto';
 import { SyncLogDto } from './dto/sync-log.dto';
 import { CampaignIdPipe } from './pipes/campaign-id.pipe';
 
-@Controller('ads')
+// Ad blockers drop URLs containing /ads/; 'ads' stays until the front moves.
+@Controller(['marketing', 'ads'])
 export class AdsController {
   constructor(
     private readonly syncAds: SyncAdsUseCase,

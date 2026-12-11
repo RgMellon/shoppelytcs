@@ -54,7 +54,7 @@ Todas exigem login e mostram só os dados do usuário e da loja conectada.
 flowchart TD
     S1["1. POST /catalog/sync"] --> S2["2. Cadastrar o custo de cada variação"]
     S2 --> S3["3. POST /orders/sync com days até 90"]
-    S3 --> S4["4. POST /ads/sync com days de 31 para 30d, ou 91 para 90d"]
+    S3 --> S4["4. POST /marketing/sync com days de 31 para 30d, ou 91 para 90d"]
     S4 --> S5["5. GET /profitability/summary"]
     S5 --> D{"complete é true?"}
     D -->|"sim"| OK["o período foi lido inteiro"]
@@ -313,7 +313,7 @@ produto está incompleto ou se **qualquer** campanha tem falha no período ou co
 No detalhe de um produto, o do topo é o do próprio produto.
 
 `ordersSyncedAt`, `adsSyncedAt` e `catalogSyncedAt` dizem de quando é cada fonte. Se uma campanha
-falha em todos os syncs, o produto dela continua incompleto: veja `GET /ads/sync/logs`.
+falha em todos os syncs, o produto dela continua incompleto: veja `GET /marketing/sync/logs`.
 
 ## Diagnósticos
 

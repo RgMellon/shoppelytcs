@@ -12,7 +12,7 @@ sequenceDiagram
     participant S as modules/shopee.connection
     participant X as API Shopee
     participant P as PrismaService
-    C->>A: 1. POST /ads/sync ou job das 02:00
+    C->>A: 1. POST /marketing/sync ou job das 02:00
     A->>S: 2. sessão da loja
     S->>X: 2. lista de campanhas, configuração e desempenho
     A->>P: 3. campanhas, um registro por campanha e dia, log
@@ -25,13 +25,13 @@ sequenceDiagram
 
 | Rota | Para quê |
 | --- | --- |
-| `POST /ads/sync` | sincronizar os últimos `days` (1 a 180, padrão 30), contando hoje |
-| `GET /ads/sync/logs` | histórico dos syncs |
-| `GET /ads/campaigns?status=&period=` | campanhas com os números do período, por gasto |
-| `GET /ads/campaigns/:campaignId/performance?period=` | uma campanha dia a dia |
-| `GET /ads/summary?period=` | a loja inteira: soma das campanhas |
-| `GET /ads/balance` | saldo de créditos, consultado na Shopee |
-| `GET /ads/alerts` | o que precisa de ação |
+| `POST /marketing/sync` | sincronizar os últimos `days` (1 a 180, padrão 30), contando hoje |
+| `GET /marketing/sync/logs` | histórico dos syncs |
+| `GET /marketing/campaigns?status=&period=` | campanhas com os números do período, por gasto |
+| `GET /marketing/campaigns/:campaignId/performance?period=` | uma campanha dia a dia |
+| `GET /marketing/summary?period=` | a loja inteira: soma das campanhas |
+| `GET /marketing/balance` | saldo de créditos, consultado na Shopee |
+| `GET /marketing/alerts` | o que precisa de ação |
 
 `period` é `today`, `7d`, `30d` (padrão) ou `90d`, em dias de São Paulo, incluindo hoje. Saldo e
 alertas aceitam 10 chamadas por minuto por usuário.
@@ -139,7 +139,7 @@ stateDiagram-v2
 
 | | Manual | Job |
 | --- | --- | --- |
-| Disparo | `POST /ads/sync` | 02:00 de `America/Sao_Paulo` |
+| Disparo | `POST /marketing/sync` | 02:00 de `America/Sao_Paulo` |
 | Período | últimos `days`, contando hoje | D-8 a D-1 |
 | Recua se houver buraco | sim | sim |
 
@@ -235,7 +235,7 @@ lucro: a venda só empata com o gasto em anúncio, sem contar produto e taxas.
 
 ```mermaid
 flowchart TD
-    A[GET /ads/alerts] --> B[Avalia as campanhas com o que está gravado]
+    A[GET /marketing/alerts] --> B[Avalia as campanhas com o que está gravado]
     A --> C{Conseguiu o saldo e há dia coberto na semana?}
     C -- não --> N[balanceChecked false]
     C -- sim --> D{Saldo menor que 2 médias?}
