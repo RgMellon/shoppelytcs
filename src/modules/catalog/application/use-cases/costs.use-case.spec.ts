@@ -1,6 +1,5 @@
 import {
   EmptyCostError,
-  IncompleteFilamentError,
   ProductCostNotFoundError,
   ProductNotFoundError,
   VariantNotFoundError,
@@ -16,12 +15,7 @@ import { ListProductCostsUseCase } from './list-product-costs.use-case';
 import { SaveCostUseCase } from './save-cost.use-case';
 import { SyncCatalogUseCase } from './sync-catalog.use-case';
 
-const complete = {
-  filamentGrams: 0,
-  filamentPricePerKg: 0,
-  energyCost: 0,
-  packagingCost: 0,
-};
+const complete = { unitCost: 0, packagingCost: 0 };
 
 async function setup(shopId: bigint | null = 55n) {
   const catalog = new FakeCatalogRepository();
@@ -53,55 +47,26 @@ async function setup(shopId: bigint | null = 55n) {
 describe('product costs', () => {
   it('replaces the whole cost', async () => {
     const { save, get } = await setup();
-    await save('11', { ...complete, failureReserve: 2, notes: 'x' });
-    await save('11', complete);
-    await expect(get('11')).resolves.toMatchObject({
-      failureReserve: null,
+    await save('11', { unitCost: 89.9, packagingCost: 2, notes: 'x' });
+    await save('11', { unitCost: 10 });
+    await expect(get('11')).resolves.toEqual({
+      modelId: '11',
+      unitCost: 10,
+      packagingCost: null,
       notes: null,
+      isComplete: false,
     });
   });
 
   it.each([
-    ['all four required, as zero', complete, true],
-    ['no failure reserve', { ...complete, failureReserve: null }, true],
-    [
-      'no filament',
-      { ...complete, filamentGrams: null, filamentPricePerKg: null },
-      false,
-    ],
-    ['no energy', { ...complete, energyCost: undefined }, false],
-    ['no packaging', { ...complete, packagingCost: null }, false],
+    ['both as zero', complete, true],
+    ['unit cost and packaging', { unitCost: 89.9, packagingCost: 2 }, true],
+    ['no packaging', { unitCost: 10 }, false],
+    ['packaging as null', { unitCost: 10, packagingCost: null }, false],
+    ['no unit cost', { packagingCost: 1 }, false],
   ])('is complete with %s: %s', async (_, cost, isComplete) => {
     const { save } = await setup();
     await expect(save('11', cost)).resolves.toMatchObject({ isComplete });
-  });
-
-  it('returns the filament cost, null without grams and price', async () => {
-    const { save, costs } = await setup();
-    const filament = { filamentGrams: 35, filamentPricePerKg: 68 };
-    await expect(save('11', filament)).resolves.toMatchObject({
-      filamentCost: 2.38,
-    });
-    await expect(save('12', { energyCost: 1 })).resolves.toMatchObject({
-      filamentCost: null,
-      isComplete: false,
-    });
-    await expect(costs()).resolves.toMatchObject({
-      variants: [
-        { cost: { filamentCost: 2.38 } },
-        { cost: { filamentCost: null } },
-      ],
-    });
-  });
-
-  it.each([
-    { filamentGrams: 35 },
-    { filamentPricePerKg: 68 },
-    { filamentGrams: 35, filamentPricePerKg: null },
-  ])('refuses half of the filament: %j', async (body) => {
-    const { save, get } = await setup();
-    await expect(save('11', body)).rejects.toThrow(IncompleteFilamentError);
-    await expect(get('11')).rejects.toThrow(ProductCostNotFoundError);
   });
 
   it.each([{}, { notes: 'only notes' }])(
@@ -136,7 +101,7 @@ describe('product costs', () => {
 
   it('lists what is still pending, only on active products and variants', async () => {
     const { catalog, save, missing } = await setup();
-    await save('11', { energyCost: 1 });
+    await save('11', { unitCost: 1 });
     expect(await missing()).toMatchObject({
       total: 2,
       items: [

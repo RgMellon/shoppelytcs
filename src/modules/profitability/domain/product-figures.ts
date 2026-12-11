@@ -89,10 +89,7 @@ export function unitMargin(product: CatalogProduct) {
       const priceCents = variant.price ? cents(variant.price) : null;
       const feeCents = priceCents === null ? null : unitFeeCents(priceCents);
       const costCents = cost
-        ? cents(cost.filamentCost) +
-          cents(cost.energyCost) +
-          cents(cost.packagingCost) +
-          cents(cost.failureReserve)
+        ? cents(cost.unitCost) + cents(cost.packagingCost)
         : null;
       return {
         name: variant.name,

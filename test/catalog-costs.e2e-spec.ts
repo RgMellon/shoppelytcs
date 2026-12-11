@@ -44,13 +44,7 @@ describe('Catalog costs (e2e)', () => {
     await shop.sync();
     return shop;
   }
-  const cost = {
-    filamentGrams: 35,
-    filamentPricePerKg: 68,
-    energyCost: 1,
-    packagingCost: 0.5,
-    notes: 'PLA',
-  };
+  const cost = { unitCost: 89.9, packagingCost: 2, notes: 'PLA' };
 
   it('saves and reads the cost of a variation', async () => {
     const { bearer } = await synced();
@@ -60,8 +54,6 @@ describe('Catalog costs (e2e)', () => {
     const saved = {
       modelId: '11',
       ...cost,
-      filamentCost: 2.38,
-      failureReserve: null,
       isComplete: true,
     };
     expect((await put(bearer, cost).expect(200)).body).toEqual(saved);
@@ -74,6 +66,21 @@ describe('Catalog costs (e2e)', () => {
     ).toMatchObject({ total: 0 });
   });
 
+  it('takes the largest amount and lists an incomplete cost as missing', async () => {
+    const { bearer } = await synced();
+    const largest = { unitCost: 99_999_999.99, packagingCost: 0 };
+    expect((await put(bearer, largest).expect(200)).body).toMatchObject({
+      ...largest,
+      isComplete: true,
+    });
+    expect(
+      (await put(bearer, { unitCost: null, notes: 'x' }).expect(200)).body,
+    ).toMatchObject({ unitCost: null, isComplete: false });
+    expect(
+      (await get(bearer, '/catalog/products/missing-costs').expect(200)).body,
+    ).toMatchObject({ total: 1 });
+  });
+
   it('refuses a bad body and leaves the stored cost alone', async () => {
     const { bearer } = await synced();
     await put(bearer, cost).expect(200);
@@ -82,19 +89,24 @@ describe('Catalog costs (e2e)', () => {
       { notes: 'x' },
       { filament_cost: 1 },
       { ...cost, extra: 1 },
-      { ...cost, filamentCost: 2.38 },
-      { ...cost, filamentCost: null },
-      { ...cost, shopeeFeePct: 0.14 },
-      { ...cost, shopeeFeePct: null },
-      { filamentGrams: 35 },
-      { filamentPricePerKg: 68 },
-      { ...cost, filamentGrams: -1 },
-      { ...cost, filamentGrams: 1.234 },
-      { ...cost, filamentGrams: 100_000_000 },
-      { ...cost, filamentGrams: '5' },
-      { ...cost, filamentGrams: 1e-7 },
-      { ...cost, filamentPricePerKg: -1 },
-      { ...cost, filamentPricePerKg: 1.234 },
+      ...[
+        'filamentGrams',
+        'filamentPricePerKg',
+        'energyCost',
+        'failureReserve',
+        'filamentCost',
+        'shopeeFeePct',
+      ].flatMap((old) => [
+        { ...cost, [old]: 1 },
+        { ...cost, [old]: null },
+      ]),
+      ...['unitCost', 'packagingCost'].flatMap((field) => [
+        { ...cost, [field]: -0.01 },
+        { ...cost, [field]: 1.234 },
+        { ...cost, [field]: 100_000_000 },
+        { ...cost, [field]: '5' },
+        { ...cost, [field]: 1e-7 },
+      ]),
       { ...cost, notes: 'a'.repeat(2001) },
       [cost],
     ]) {
@@ -125,7 +137,7 @@ describe('Catalog costs (e2e)', () => {
       COST,
     ];
     for (const path of paths) await get(bia.bearer, path).expect(404);
-    await put(bia.bearer, { ...cost, filamentGrams: 1 }).expect(404);
+    await put(bia.bearer, { ...cost, unitCost: 1 }).expect(404);
     expect((await get(ana.bearer, COST)).body).toMatchObject(cost);
     expect((await get(bia.bearer, '/catalog/products')).body).toMatchObject({
       total: 0,

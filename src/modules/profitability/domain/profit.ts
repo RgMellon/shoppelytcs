@@ -159,11 +159,7 @@ function line(variant: CatalogVariant, sales?: VariantSales): Line {
 function toVariantProfit(line: Line): VariantProfit {
   const { cost, units, revenueCents } = line;
   const production = cost
-    ? (cents(cost.filamentCost) +
-        cents(cost.energyCost) +
-        cents(cost.packagingCost) +
-        cents(cost.failureReserve)) *
-      units
+    ? (cents(cost.unitCost) + cents(cost.packagingCost)) * units
     : null;
   const fee = cost ? line.feeCents : null;
   const contribution = cost ? revenueCents - production! - fee! : null;

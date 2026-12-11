@@ -1,17 +1,22 @@
-# Aba de custos: novo contrato
+# Aba de custos: custo unitário
 
-**Situação:** pronto na branch `feat/fee-and-cost`, ainda não publicado. Publicar o front junto com
-o backend: antes dele, a API recusa os campos novos, e depois, recusa os antigos.
+**Situação:** pronto na branch `feat/unit-cost`, ainda não publicado. Publicar o front logo depois
+do backend: antes dele, a API recusa os campos novos; depois dele, recusa os antigos.
 
 ## O que muda
 
-O custo do filamento passa a ser calculado pela API, a partir das gramas e do preço do quilo. A
-taxa da Shopee também: a API a calcula pelo preço de cada venda.
+O custo deixa de ser de impressão 3D e passa a servir para qualquer produto: quanto custa ter uma
+unidade (produzir ou comprar) e quanto custa a embalagem. A taxa da Shopee continua fora: a API a
+calcula pelo preço de cada venda.
 
 | Antes | Depois |
 | --- | --- |
-| `filamentCost` (R$, digitado) | `filamentGrams` e `filamentPricePerKg` |
-| `shopeeFeePct` (digitado) | não existe mais |
+| `filamentGrams`, `filamentPricePerKg`, `energyCost`, `failureReserve` | `unitCost` |
+| `packagingCost` | `packagingCost` (igual) |
+| `filamentCost` (só leitura) | não existe mais |
+
+Os custos já cadastrados foram convertidos: `unitCost` = filamento + energia + reserva de falha. O
+lucro não muda.
 
 ## Salvar
 
@@ -19,42 +24,26 @@ taxa da Shopee também: a API a calcula pelo preço de cada venda.
 `Authorization: Bearer <token>`.
 
 ```json
-{
-  "filamentGrams": 35,
-  "filamentPricePerKg": 68,
-  "energyCost": 0.18,
-  "packagingCost": 1,
-  "failureReserve": null,
-  "notes": null
-}
+{ "unitCost": 12.5, "packagingCost": 1.5, "notes": null }
 ```
 
 | Campo | Rótulo sugerido | Regra |
 | --- | --- | --- |
-| `filamentGrams` | Gramas de filamento | número a partir de 0, até 2 casas; no kit, o peso do kit inteiro |
-| `filamentPricePerKg` | Preço do quilo (R$) | número a partir de 0, até 2 casas |
-| `energyCost` | Energia (R$) | no kit, a do kit inteiro |
-| `packagingCost` | Embalagem (R$) | por venda |
-| `failureReserve` | Reserva de falha (R$) | opcional |
-| `notes` | Observações | opcional |
+| `unitCost` | Custo da unidade (R$) | número a partir de 0, até 2 casas; no kit, o custo do kit inteiro |
+| `packagingCost` | Embalagem (R$) | número a partir de 0, até 2 casas; `0` se não usa embalagem |
+| `notes` | Observações | opcional, até 2000 caracteres |
 
-- `filamentGrams` e `filamentPricePerKg` vão juntos: os dois preenchidos ou os dois `null`.
-- Enviar `filamentCost` ou `shopeeFeePct`, mesmo como `null`, retorna 400.
+- Enviar qualquer campo antigo, mesmo como `null`, retorna 400.
 - Continuar enviando todos os campos: o que não for enviado é apagado.
 
 ## Ler
 
-`GET /catalog/products/{itemId}/costs` e `GET .../variants/{modelId}/cost` passam a devolver:
-
-- `filamentGrams` e `filamentPricePerKg`;
-- `filamentCost`, calculado (gramas × preço do quilo ÷ 1000). Mostrar só como leitura e **não**
-  devolver no `PUT`. Vem `null` sem gramas e preço;
-- `shopeeFeePct` deixa de vir.
-
-Um custo fica completo (`isComplete: true`) com gramas, preço do quilo, energia e embalagem.
+`GET /catalog/products/{itemId}/costs` e `GET .../variants/{modelId}/cost` devolvem `unitCost`,
+`packagingCost`, `notes` e `isComplete`. Um custo fica completo com `unitCost` e `packagingCost`
+preenchidos; `0` vale.
 
 ## O que fazer no formulário
 
-1. Remover o campo da taxa da Shopee.
-2. Trocar o campo "custo do filamento" por "gramas" e "preço do quilo".
-3. Mostrar o `filamentCost` calculado como informação, sem edição.
+1. Trocar gramas, preço do quilo, energia e reserva de falha por um campo "Custo da unidade".
+2. Manter o campo de embalagem.
+3. Tirar o "custo do filamento" calculado.

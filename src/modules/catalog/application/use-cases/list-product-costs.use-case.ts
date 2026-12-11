@@ -2,7 +2,6 @@ import type { CatalogRepository } from '../../domain/catalog.repository';
 import { activeVariants } from '../../domain/product';
 import { isCompleteCost } from '../../domain/product-cost';
 import type { CatalogAccess } from '../catalog-access';
-import { costFields } from '../cost-view';
 import { findOwnedProduct } from '../find-variant';
 
 export class ListProductCostsUseCase {
@@ -23,7 +22,7 @@ export class ListProductCostsUseCase {
       variants: activeVariants(product).map(({ modelId, name, cost }) => ({
         modelId,
         name,
-        cost: cost && costFields(cost),
+        cost,
         isComplete: isCompleteCost(cost),
       })),
     };

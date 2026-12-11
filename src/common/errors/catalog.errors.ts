@@ -31,11 +31,3 @@ export class EmptyCostError extends DomainError {
     super('Send at least one cost field');
   }
 }
-
-export class IncompleteFilamentError extends DomainError {
-  readonly code = 'incomplete_filament';
-
-  constructor() {
-    super('Send filamentGrams and filamentPricePerKg together');
-  }
-}
