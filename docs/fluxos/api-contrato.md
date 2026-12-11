@@ -101,7 +101,7 @@ flowchart TD
     B --> C["POST /catalog/sync"]
     C --> D["cadastrar o custo de cada variação"]
     D --> E["POST /orders/sync {days: 90}"]
-    E --> F["POST /ads/sync {days: 91}"]
+    E --> F["POST /marketing/sync {days: 91}"]
     F --> G["telas: profitability, pedidos, ads, catálogo"]
 ```
 
@@ -126,9 +126,11 @@ flowchart TD
 ```
 
 **HTTP 200 não garante sucesso: leia `status`.** Se a conexão cair durante a espera, consulte
-`GET /catalog/sync/status`, `GET /orders/sync/logs` ou `GET /ads/sync/logs`.
+`GET /catalog/sync/status`, `GET /orders/sync/logs` ou `GET /marketing/sync/logs`.
 
 ## Todas as rotas
+
+As rotas de anúncios usam `/marketing`: bloqueadores de anúncios barram URLs com `/ads/`. O prefixo antigo `/ads` ainda responde, só até o front migrar.
 
 | Rota | Login | Loja | Limite |
 | --- | --- | --- | --- |
@@ -152,13 +154,13 @@ flowchart TD
 | `GET /orders` | sim | não | |
 | `GET /orders/summary` | sim | não | |
 | `GET /orders/:orderSn` | sim | não | |
-| `POST /ads/sync` | sim | sim | |
-| `GET /ads/sync/logs` | sim | não | |
-| `GET /ads/summary` | sim | não | |
-| `GET /ads/campaigns` | sim | não | |
-| `GET /ads/campaigns/:campaignId/performance` | sim | não | |
-| `GET /ads/balance` | sim | sim | 10/min por conta |
-| `GET /ads/alerts` | sim | não | 10/min por conta |
+| `POST /marketing/sync` | sim | sim | |
+| `GET /marketing/sync/logs` | sim | não | |
+| `GET /marketing/summary` | sim | não | |
+| `GET /marketing/campaigns` | sim | não | |
+| `GET /marketing/campaigns/:campaignId/performance` | sim | não | |
+| `GET /marketing/balance` | sim | sim | 10/min por conta |
+| `GET /marketing/alerts` | sim | não | 10/min por conta |
 | `GET /profitability/summary` | sim | não | |
 | `GET /profitability/products` | sim | não | |
 | `GET /profitability/products/:itemId` | sim | não | |
@@ -486,7 +488,7 @@ interface Campaign {
 }
 ```
 
-### `POST /ads/sync`
+### `POST /marketing/sync`
 
 ```ts
 // corpo opcional
@@ -510,15 +512,15 @@ interface AdSyncLog {
 }
 ```
 
-Erros: `400`, `403`, `409`, `502`. `GET /ads/sync/logs?page&pageSize` devolve `Page<AdSyncLog>`.
+Erros: `400`, `403`, `409`, `502`. `GET /marketing/sync/logs?page&pageSize` devolve `Page<AdSyncLog>`.
 
 ### Leituras
 
 | Rota | Query | `200` |
 | --- | --- | --- |
-| `GET /ads/summary` | `period?` | `{ period, from, to } & Freshness & Health` |
-| `GET /ads/campaigns` | `period?`, `status?` (minúsculas e `_`), `page?`, `pageSize?` | `{ period, from, to } & Freshness & Page<Campaign & Health>`, do maior gasto ao menor |
-| `GET /ads/campaigns/:campaignId/performance` | `period?` | `{ period, from, to, campaign: Campaign, days: Day[] } & Freshness` |
+| `GET /marketing/summary` | `period?` | `{ period, from, to } & Freshness & Health` |
+| `GET /marketing/campaigns` | `period?`, `status?` (minúsculas e `_`), `page?`, `pageSize?` | `{ period, from, to } & Freshness & Page<Campaign & Health>`, do maior gasto ao menor |
+| `GET /marketing/campaigns/:campaignId/performance` | `period?` | `{ period, from, to, campaign: Campaign, days: Day[] } & Freshness` |
 
 `from` e `to` são dias.
 
@@ -541,7 +543,7 @@ interface Day {
 
 Erros do desempenho: `400`, `404 campaign_not_found`.
 
-### `GET /ads/balance`
+### `GET /marketing/balance`
 
 Consulta a Shopee na hora.
 
@@ -551,7 +553,7 @@ Consulta a Shopee na hora.
 
 Erros: `403`, `429`, `502`.
 
-### `GET /ads/alerts`
+### `GET /marketing/alerts`
 
 ```ts
 Freshness & {

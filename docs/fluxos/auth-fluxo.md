@@ -234,7 +234,7 @@ Só as chamadas que falam com a Shopee dependem do token da loja.
 
 ```mermaid
 flowchart TD
-    A["POST /catalog/sync, /orders/sync, /ads/sync<br/>ou GET /ads/balance"] --> B{"há loja?"}
+    A["POST /catalog/sync, /orders/sync, /marketing/sync<br/>ou GET /marketing/balance"] --> B{"há loja?"}
     B -- "não" --> E1["403 shopee_not_connected"]
     B -- "sim" --> C{"marcada com token vencido,<br/>ou tokens ilegíveis?"}
     C -- "sim" --> E2["403 shopee_reconnect_required"]
