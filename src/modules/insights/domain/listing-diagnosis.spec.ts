@@ -1,9 +1,15 @@
 import {
   blockSignals,
   bySeverity,
+  keywordMatches,
+  listingSignals,
   shopSignals,
+  type CategoryAttribute,
+  type Listing,
+  type ListingVariant,
   type Signal,
   type ShopMetric,
+  type SuggestedKeyword,
 } from './listing-diagnosis';
 
 const violation = (item_status: string, deboost = false) => ({
@@ -126,5 +132,269 @@ describe('bySeverity', () => {
     ]);
 
     expect(sorted.map((s) => s.code)).toEqual(['d', 'e', 'c', 'b', 'a']);
+  });
+});
+
+describe('keywordMatches', () => {
+  const keyword = (
+    text: string,
+    searchVolume: number,
+    qualityScore = 10,
+  ): SuggestedKeyword => ({ keyword: text, searchVolume, qualityScore });
+  const title =
+    'Saboneteira Porta Sabonete em Barra para Banheiro Lavabo Pia | Organizador com Drenagem';
+
+  it('takes the 5 biggest volumes among quality score 8 or more', () => {
+    const matches = keywordMatches(title, [
+      keyword('a', 10),
+      keyword('b', 60),
+      keyword('c', 50),
+      keyword('d', 40),
+      keyword('e', 30),
+      keyword('f', 20),
+      keyword('ruim', 1000, 7),
+      keyword('limite', 5, 8),
+    ]);
+
+    expect(matches.map((match) => match.keyword)).toEqual([
+      'b',
+      'c',
+      'd',
+      'e',
+      'f',
+    ]);
+  });
+
+  it('finds a term only when all its words are in the title', () => {
+    const [both, missing] = keywordMatches(title, [
+      keyword('saboneteira banheiro', 2),
+      keyword('saboneteira inox', 1),
+    ]);
+
+    expect(both).toEqual({
+      keyword: 'saboneteira banheiro',
+      searchVolume: 2,
+      inTitle: true,
+      inFirst45: true,
+    });
+    expect(missing).toMatchObject({ inTitle: false, inFirst45: false });
+  });
+
+  it('ignores accents and case', () => {
+    const [match] = keywordMatches('PORTA SABÃO de Banheiro', [
+      keyword('porta sabao banheiro', 1),
+    ]);
+
+    expect(match).toMatchObject({ inTitle: true, inFirst45: true });
+  });
+
+  it('counts the position from the start of the first word of the term', () => {
+    const at = (position: number) => `${'x'.repeat(position - 1)} pia`;
+
+    const [inside] = keywordMatches(at(44), [keyword('pia', 1)]);
+    const [outside] = keywordMatches(at(45), [keyword('pia', 1)]);
+
+    expect(inside).toMatchObject({ inTitle: true, inFirst45: true });
+    expect(outside).toMatchObject({ inTitle: true, inFirst45: false });
+  });
+
+  it('matches whole words, not part of a word', () => {
+    const [match] = keywordMatches('Saboneteira', [keyword('sabonete', 1)]);
+
+    expect(match.inTitle).toBe(false);
+  });
+});
+
+describe('listingSignals', () => {
+  const attribute = (id: number, mandatory = false): CategoryAttribute => ({
+    id,
+    name: `Atributo ${id}`,
+    mandatory,
+  });
+  const optional = (count: number) =>
+    Array.from({ length: count }, (_, index) => attribute(index + 1));
+
+  const listing = (change: Partial<Listing> = {}): Listing => ({
+    name: 'Saboneteira',
+    violation: {},
+    images: ['1', '2', '3', '4', '5'],
+    videos: 1,
+    filledAttributes: [],
+    categoryAttributes: [],
+    extra: { rating: 4.8, comments: 10 },
+    reviews: [],
+    keywords: [{ keyword: 'saboneteira', qualityScore: 10, searchVolume: 1 }],
+    shopMetrics: [],
+    ...change,
+  });
+  const match = (inFirst45: boolean) => ({
+    keyword: 'saboneteira',
+    searchVolume: 1,
+    inTitle: inFirst45,
+    inFirst45,
+  });
+  const signal = (
+    code: string,
+    change: Partial<Listing> = {},
+    matches = [match(true)],
+    variants: ListingVariant[] | null = [],
+  ) =>
+    listingSignals(listing(change), matches, variants).find(
+      (candidate) => candidate.code === code,
+    );
+
+  it('marks only mandatory attributes as a Shopee rule', () => {
+    const signals = listingSignals(listing(), [match(true)], []);
+
+    expect(
+      signals.filter((candidate) => candidate.source === 'shopee'),
+    ).toEqual([expect.objectContaining({ code: 'mandatory_attributes' })]);
+    expect(signals.every((candidate) => candidate.pillar === 'listing')).toBe(
+      true,
+    );
+  });
+
+  describe('title_keywords', () => {
+    it('is attention when none of the 5 is in the first 45 characters', () => {
+      expect(signal('title_keywords', {}, [match(false)])?.status).toBe(
+        'attention',
+      );
+    });
+
+    it('is ok when one is', () => {
+      expect(
+        signal('title_keywords', {}, [match(false), match(true)]),
+      ).toMatchObject({ status: 'ok', value: ['saboneteira'] });
+    });
+
+    it('is not enough data when Shopee sends no keywords', () => {
+      expect(signal('title_keywords', { keywords: [] }, [])?.status).toBe(
+        'not_enough_data',
+      );
+      expect(signal('title_keywords', { keywords: null }, [])?.status).toBe(
+        'not_enough_data',
+      );
+    });
+  });
+
+  describe('attributes', () => {
+    it('lists the empty mandatory attributes by name', () => {
+      expect(
+        signal('mandatory_attributes', {
+          categoryAttributes: [attribute(1, true), attribute(2, true)],
+          filledAttributes: [2],
+        }),
+      ).toMatchObject({
+        status: 'problem',
+        source: 'shopee',
+        value: ['Atributo 1'],
+      });
+    });
+
+    it('is ok when every mandatory attribute is filled', () => {
+      expect(
+        signal('mandatory_attributes', {
+          categoryAttributes: [attribute(1, true)],
+          filledAttributes: [1],
+        })?.status,
+      ).toBe('ok');
+    });
+
+    it.each([
+      [5, 'attention'],
+      [9, 'attention'],
+      [10, 'ok'],
+    ])('reads %i of 19 optional attributes as %s', (filled, expected) => {
+      expect(
+        signal('optional_attributes', {
+          categoryAttributes: [attribute(100, true), ...optional(19)],
+          filledAttributes: [100, ...optional(filled).map(({ id }) => id)],
+        }),
+      ).toMatchObject({
+        status: expected,
+        value: { filled, total: 19 },
+      });
+    });
+
+    it('is not enough data when the category could not be read', () => {
+      expect(
+        signal('mandatory_attributes', { categoryAttributes: null })?.status,
+      ).toBe('not_enough_data');
+      expect(
+        signal('optional_attributes', { categoryAttributes: null })?.status,
+      ).toBe('not_enough_data');
+    });
+  });
+
+  describe('rating', () => {
+    it.each([
+      [4.49, 'attention'],
+      [4.5, 'ok'],
+    ])('reads %d as %s', (rating, expected) => {
+      expect(signal('rating', { extra: { rating, comments: 3 } })?.status).toBe(
+        expected,
+      );
+    });
+
+    it('is not enough data with no reviews or no extra info', () => {
+      expect(
+        signal('rating', { extra: { rating: 0, comments: 0 } })?.status,
+      ).toBe('not_enough_data');
+      expect(signal('rating', { extra: null })?.status).toBe('not_enough_data');
+    });
+  });
+
+  it.each([
+    [4, 'attention'],
+    [5, 'ok'],
+  ])('reads %i photos as %s', (count, expected) => {
+    const images = Array.from({ length: count }, String);
+    expect(signal('photos', { images })).toMatchObject({
+      status: expected,
+      value: count,
+      reference: 5,
+    });
+  });
+
+  it.each([
+    [0, 'attention'],
+    [1, 'ok'],
+  ])('reads %i videos as %s', (videos, expected) => {
+    expect(signal('video', { videos })?.status).toBe(expected);
+  });
+
+  describe('stock', () => {
+    const variant = (
+      name: string,
+      stockAvailable: number,
+      isActive = true,
+    ): ListingVariant => ({ name, stockAvailable, isActive });
+
+    it('names the active variants with no stock', () => {
+      expect(
+        signal(
+          'stock',
+          {},
+          [match(true)],
+          [
+            variant('Branca', 0),
+            variant('Preta', 3),
+            variant('Azul', 0, false),
+          ],
+        ),
+      ).toMatchObject({ status: 'attention', value: ['Branca'] });
+    });
+
+    it('is ok when every active variant has stock', () => {
+      expect(
+        signal('stock', {}, [match(true)], [variant('Branca', 1)])?.status,
+      ).toBe('ok');
+    });
+
+    it('is not enough data when the product is not in the catalog', () => {
+      expect(signal('stock', {}, [match(true)], null)?.status).toBe(
+        'not_enough_data',
+      );
+    });
   });
 });

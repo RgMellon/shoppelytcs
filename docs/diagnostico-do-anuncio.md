@@ -1,7 +1,7 @@
 # Diagnóstico do anúncio
 
 O lojista escolhe um produto e recebe uma lista de sinais: se a Shopee bloqueou ou limitou o
-anúncio e como a loja está nas metas da própria Shopee. Nada é guardado nem escrito na Shopee: cada
+anúncio, o que no anúncio está fora do padrão e como a loja está nas metas da própria Shopee. Nada é guardado nem escrito na Shopee: cada
 chamada lê de novo.
 
 ## Rota
@@ -22,9 +22,22 @@ chamada lê de novo.
       "value": 6,
       "reference": { "value": 5, "comparator": "<" }
     }
+  ],
+  "keywords": [
+    { "keyword": "saboneteira banheiro", "searchVolume": 500, "inTitle": true, "inFirst45": true }
+  ],
+  "reviews": [
+    { "rating": 5, "text": "Chegou certinho", "date": "2026-12-06T05:46:40.000Z" }
   ]
 }
 ```
+
+- `keywords`: as 5 palavras de maior volume de busca entre as que a Shopee sugere para o item com
+  `quality_score` 8 ou mais. `inTitle` quando todas as palavras do termo estão no título (palavra
+  inteira, sem acento, sem diferença de maiúsculas); `inFirst45` quando, além disso, a primeira
+  palavra do termo começa antes do 46º caractere.
+- `reviews`: até 50 avaliações, mais recentes primeiro, só com nota, texto e data. O nome do
+  comprador nunca sai da fonte.
 
 | Campo | Valores |
 | --- | --- |
@@ -39,7 +52,7 @@ chamada lê de novo.
 | `401` | sem JWT |
 | `404 product_not_found` | a loja conectada não tem o item (a Shopee responde `error_param` ou lista vazia) |
 | `409`/`403` | erros de conexão com a Shopee já existentes (não conectado, reconectar, loja trocada) |
-| `502 shopee_request_failed` | a Shopee não devolveu o status do anúncio |
+| `502 shopee_request_failed` | a Shopee não devolveu o status ou os dados base do anúncio |
 | `429` | mais de 10 chamadas por minuto nas rotas do insights |
 
 Um item fora do catálogo local (por exemplo, banido e por isso nunca sincronizado) é diagnosticado
@@ -55,6 +68,7 @@ sequenceDiagram
     participant L as ShopeeListingSource
     participant S as SHOPEE_PACER
     participant G as ShopeeShopGateway
+    participant K as PRODUCT_CATALOG
     participant R as Regras (domain)
     F->>C: GET /insights/products/:itemId/diagnosis
     C->>U: userId (JWT), itemId
@@ -65,15 +79,23 @@ sequenceDiagram
         L-->>U: null
         U-->>F: 404 product_not_found
     end
-    L->>S: espera a vez
-    L->>G: GET account_health/get_shop_performance (uma tentativa)
-    L-->>U: status, deboost, métricas da loja
-    U->>R: blockSignals, shopSignals, bySeverity
-    U-->>F: sinais, problemas primeiro
+    L->>G: GET product/get_item_base_info
+    par uma tentativa cada, esperando o pacer
+        L->>G: GET product/get_attribute_tree
+        L->>G: GET product/get_item_extra_info
+        L->>G: GET product/get_comment
+        L->>G: GET ads/get_recommended_keyword_list
+        L->>G: GET account_health/get_shop_performance
+    end
+    L-->>U: anúncio, sem nome de comprador
+    U->>K: variações e estoque, se o produto já foi sincronizado
+    U->>R: keywordMatches, blockSignals, listingSignals, shopSignals, bySeverity
+    U-->>F: sinais, problemas primeiro, palavras-chave e avaliações
 ```
 
-A leitura do status do anúncio tenta de novo como os syncs (exceto `error_param`, que é "não é da
-sua loja"). As leituras secundárias, como a saúde da loja, são tentadas uma vez: se falham, os
+As leituras do status e dos dados base do anúncio tentam de novo como os syncs (exceto `error_param`, que é "não é da
+sua loja"). As leituras secundárias (árvore de atributos, extra info, avaliações, palavras-chave e saúde da
+loja) são tentadas uma vez: se falham, os
 sinais delas saem `not_enough_data` e o resto responde normalmente.
 
 ## Sinais
@@ -82,6 +104,13 @@ sinais delas saem `not_enough_data` e o resto responde normalmente.
 | --- | --- | --- | --- |
 | `item_status` | block | shopee | `BANNED`, `SHOPEE_DELETE` → problem; `REVIEWING` (em análise), `UNLIST` (oculto pelo lojista), `SELLER_DELETE` (apagado pelo lojista) → attention; `NORMAL` → ok; valor desconhecido → attention. `value` traz todos os campos que a Shopee devolveu, menos id e nome |
 | `deboost` | block | shopee | `true` → problem; `false` → ok. `value` igual ao de `item_status` |
+| `title_keywords` | listing | reference | nenhuma das 5 palavras de `keywords` com `inFirst45` → attention; alguma → ok; a Shopee não sugeriu palavras (ou a leitura falhou) → not_enough_data. `value` traz as que estão nos 45 primeiros caracteres |
+| `mandatory_attributes` | listing | shopee | atributo obrigatório de primeiro nível da categoria vazio no anúncio → problem, com os nomes em português; senão ok |
+| `optional_attributes` | listing | reference | menos da metade dos opcionais de primeiro nível preenchida → attention; `value` `{ filled, total }` (9 de 19 → attention, 10 de 19 → ok) |
+| `rating` | listing | reference | nota menor que 4,5 → attention; sem avaliações → not_enough_data |
+| `photos` | listing | reference | menos de 5 fotos → attention |
+| `video` | listing | reference | sem vídeo → attention |
+| `stock` | listing | reference | variação ativa com estoque 0 → attention, com os nomes; produto fora do catálogo local → not_enough_data |
 | métrica da loja (`late_shipment_rate`, `response_rate`, ...) | shop | shopee | `value` é o período atual e `reference` a meta da Shopee (`value`, `comparator`); fora da meta → problem, senão ok. Métrica sem período atual é omitida |
 | `shop_performance` | shop | shopee | só aparece, como `not_enough_data`, quando a saúde da loja não pôde ser lida |
 
@@ -91,7 +120,8 @@ sinais delas saem `not_enough_data` e o resto responde normalmente.
 | --- | --- |
 | Rota | `src/modules/insights/interface/insights.controller.ts` |
 | Caso de uso | `src/modules/insights/application/use-cases/diagnose-listing.use-case.ts` |
-| Regras e tipos dos sinais | `src/modules/insights/domain/listing-diagnosis.ts` (testes em `listing-diagnosis.spec.ts`) |
+| Regras, tipos dos sinais e tabela de referência (`REFERENCE`) | `src/modules/insights/domain/listing-diagnosis.ts` (testes em `listing-diagnosis.spec.ts`) |
+| Variações e estoque | `src/modules/insights/infra/sources/catalog.product-catalog.ts` |
 | Leitura na Shopee, só `GET` | `src/modules/insights/infra/sources/shopee.listing-source.ts` |
 | e2e | `test/listing-diagnosis.e2e-spec.ts` |
 

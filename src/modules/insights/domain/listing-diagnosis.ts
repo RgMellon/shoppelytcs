@@ -19,11 +19,59 @@ export interface ShopMetric {
   target: { value: number; comparator: string } | null;
 }
 
+export interface CategoryAttribute {
+  id: number;
+  name: string;
+  mandatory: boolean;
+}
+
+export interface SuggestedKeyword {
+  keyword: string;
+  qualityScore: number;
+  searchVolume: number;
+}
+
+export interface Review {
+  rating: number;
+  text: string;
+  date: string;
+}
+
 export interface Listing {
   name: string;
   violation: Record<string, unknown>;
+  images: string[];
+  videos: number;
+  filledAttributes: number[];
+  categoryAttributes: CategoryAttribute[] | null;
+  extra: { rating: number | null; comments: number } | null;
+  reviews: Review[] | null;
+  keywords: SuggestedKeyword[] | null;
   shopMetrics: ShopMetric[] | null;
 }
+
+export interface ListingVariant {
+  name: string;
+  isActive: boolean;
+  stockAvailable: number;
+}
+
+export interface KeywordMatch {
+  keyword: string;
+  searchVolume: number;
+  inTitle: boolean;
+  inFirst45: boolean;
+}
+
+export const REFERENCE = {
+  minRating: 4.5,
+  titleChars: 45,
+  topKeywords: 5,
+  minQualityScore: 8,
+  minPhotos: 5,
+  minVideos: 1,
+  optionalShare: 0.5,
+} as const;
 
 export interface ListingSource {
   read(userId: string, itemId: string): Promise<Listing | null>;
@@ -104,4 +152,165 @@ export function bySeverity(signals: Signal[]): Signal[] {
   return [...signals].sort(
     (a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status),
   );
+}
+
+export function keywordMatches(
+  title: string,
+  keywords: SuggestedKeyword[],
+): KeywordMatch[] {
+  const titleWords = positionedWords(title);
+  return keywords
+    .filter(({ qualityScore }) => qualityScore >= REFERENCE.minQualityScore)
+    .sort((a, b) => b.searchVolume - a.searchVolume)
+    .slice(0, REFERENCE.topKeywords)
+    .map(({ keyword, searchVolume }) => {
+      const words = positionedWords(keyword).map(({ word }) => word);
+      const inTitle =
+        words.length > 0 &&
+        words.every((word) => titleWords.some((t) => t.word === word));
+      const inFirst45 =
+        inTitle &&
+        titleWords.some(
+          (t) => t.word === words[0] && t.at < REFERENCE.titleChars,
+        );
+      return { keyword, searchVolume, inTitle, inFirst45 };
+    });
+}
+
+export function listingSignals(
+  listing: Listing,
+  matches: KeywordMatch[],
+  variants: ListingVariant[] | null,
+): Signal[] {
+  return [
+    titleSignal(listing.keywords && matches),
+    ...attributeSignals(listing.categoryAttributes, listing.filledAttributes),
+    ratingSignal(listing.extra),
+    reference(
+      'photos',
+      listing.images.length < REFERENCE.minPhotos ? 'attention' : 'ok',
+      listing.images.length,
+      REFERENCE.minPhotos,
+    ),
+    reference(
+      'video',
+      listing.videos < REFERENCE.minVideos ? 'attention' : 'ok',
+      listing.videos,
+      REFERENCE.minVideos,
+    ),
+    stockSignal(variants),
+  ];
+}
+
+function titleSignal(matches: KeywordMatch[] | null): Signal {
+  const reference_ = {
+    chars: REFERENCE.titleChars,
+    top: REFERENCE.topKeywords,
+    minQualityScore: REFERENCE.minQualityScore,
+  };
+  if (!matches?.length) {
+    return reference('title_keywords', 'not_enough_data', null, reference_);
+  }
+  const first = matches.filter((match) => match.inFirst45);
+  return reference(
+    'title_keywords',
+    first.length ? 'ok' : 'attention',
+    first.map((match) => match.keyword),
+    reference_,
+  );
+}
+
+function attributeSignals(
+  tree: CategoryAttribute[] | null,
+  filled: number[],
+): Signal[] {
+  if (!tree) {
+    return [
+      {
+        pillar: 'listing',
+        code: 'mandatory_attributes',
+        status: 'not_enough_data',
+        source: 'shopee',
+        value: null,
+        reference: null,
+      },
+      reference(
+        'optional_attributes',
+        'not_enough_data',
+        null,
+        REFERENCE.optionalShare,
+      ),
+    ];
+  }
+  const missing = tree
+    .filter(
+      (attribute) => attribute.mandatory && !filled.includes(attribute.id),
+    )
+    .map((attribute) => attribute.name);
+  const optional = tree.filter((attribute) => !attribute.mandatory);
+  const filledOptional = optional.filter((attribute) =>
+    filled.includes(attribute.id),
+  ).length;
+  return [
+    {
+      pillar: 'listing',
+      code: 'mandatory_attributes',
+      status: missing.length ? 'problem' : 'ok',
+      source: 'shopee',
+      value: missing,
+      reference: null,
+    },
+    reference(
+      'optional_attributes',
+      filledOptional < optional.length * REFERENCE.optionalShare
+        ? 'attention'
+        : 'ok',
+      { filled: filledOptional, total: optional.length },
+      REFERENCE.optionalShare,
+    ),
+  ];
+}
+
+function ratingSignal(extra: Listing['extra']): Signal {
+  if (!extra || extra.comments === 0 || extra.rating === null) {
+    return reference('rating', 'not_enough_data', null, REFERENCE.minRating);
+  }
+  return reference(
+    'rating',
+    extra.rating < REFERENCE.minRating ? 'attention' : 'ok',
+    extra.rating,
+    REFERENCE.minRating,
+  );
+}
+
+function stockSignal(variants: ListingVariant[] | null): Signal {
+  if (!variants) return reference('stock', 'not_enough_data', null, 0);
+  const empty = variants
+    .filter((variant) => variant.isActive && variant.stockAvailable === 0)
+    .map((variant) => variant.name);
+  return reference('stock', empty.length ? 'attention' : 'ok', empty, 0);
+}
+
+function reference(
+  code: string,
+  status: SignalStatus,
+  value: unknown,
+  reference_: unknown,
+): Signal {
+  return {
+    pillar: 'listing',
+    code,
+    status,
+    source: 'reference',
+    value,
+    reference: reference_,
+  };
+}
+
+function positionedWords(text: string) {
+  const plain = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  return [...plain.matchAll(/[\p{L}\p{N}]+/gu)].map((match) => ({
+    word: match[0],
+    at: match.index,
+  }));
 }

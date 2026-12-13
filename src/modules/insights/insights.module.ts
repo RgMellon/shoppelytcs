@@ -70,9 +70,9 @@ import { InsightsController } from './interface/insights.controller';
     },
     {
       provide: DiagnoseListingUseCase,
-      inject: [LISTING_SOURCE],
-      useFactory: (listings: ListingSource) =>
-        new DiagnoseListingUseCase(listings),
+      inject: [LISTING_SOURCE, PRODUCT_CATALOG],
+      useFactory: (listings: ListingSource, catalog: ProductCatalog) =>
+        new DiagnoseListingUseCase(listings, catalog),
     },
   ],
 })

@@ -6,10 +6,15 @@ export class CatalogProductCatalog implements ProductCatalog {
 
   async products(userId: string) {
     const { products } = await this.catalog.execute(userId);
-    return products.map(({ itemId, name, isActive }) => ({
+    return products.map(({ itemId, name, isActive, variants }) => ({
       itemId,
       name,
       isActive,
+      variants: variants.map((variant) => ({
+        name: variant.name ?? name,
+        isActive: variant.isActive,
+        stockAvailable: variant.stockAvailable,
+      })),
     }));
   }
 }

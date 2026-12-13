@@ -8,11 +8,15 @@ import {
   resetThrottle,
   signUp,
 } from './support/app';
+import { connectedCatalog } from './support/catalog-app';
+import { FakeCatalog } from './support/fake-catalog';
 import { FakeListings } from './support/fake-listings';
 import { FakeShopee } from './support/fake-shopee';
 
 interface Diagnosis {
   signals: Record<string, unknown>[];
+  keywords: Record<string, unknown>[];
+  reviews: Record<string, unknown>[];
 }
 
 describe('Listing diagnosis (e2e)', () => {
@@ -76,37 +80,39 @@ describe('Listing diagnosis (e2e)', () => {
 
     const body = (await diagnose(bearer, '100').expect(200)).body as Diagnosis;
 
-    expect(body).toEqual({
+    expect(body).toMatchObject({
       itemId: '100',
       name: 'Saboneteira',
       checkedAt: expect.any(String) as string,
-      signals: [
-        {
-          pillar: 'block',
-          code: 'deboost',
-          status: 'problem',
-          source: 'shopee',
-          value: { item_status: 'NORMAL', deboost: true },
-          reference: null,
-        },
-        {
-          pillar: 'shop',
-          code: 'late_shipment_rate',
-          status: 'problem',
-          source: 'shopee',
-          value: 6,
-          reference: { value: 5, comparator: '<' },
-        },
-        expect.objectContaining({
-          code: 'item_status',
-          status: 'ok',
-        }) as object,
-        expect.objectContaining({
-          code: 'response_rate',
-          status: 'ok',
-        }) as object,
-      ],
     });
+    expect(
+      body.signals.filter((signal) => signal.pillar !== 'listing'),
+    ).toEqual([
+      {
+        pillar: 'block',
+        code: 'deboost',
+        status: 'problem',
+        source: 'shopee',
+        value: { item_status: 'NORMAL', deboost: true },
+        reference: null,
+      },
+      {
+        pillar: 'shop',
+        code: 'late_shipment_rate',
+        status: 'problem',
+        source: 'shopee',
+        value: 6,
+        reference: { value: 5, comparator: '<' },
+      },
+      expect.objectContaining({
+        code: 'item_status',
+        status: 'ok',
+      }) as object,
+      expect.objectContaining({
+        code: 'response_rate',
+        status: 'ok',
+      }) as object,
+    ]);
     expect(shopee.calls.every((call) => call.method === 'GET')).toBe(true);
   });
 
@@ -174,7 +180,9 @@ describe('Listing diagnosis (e2e)', () => {
 
     const body = (await diagnose(bearer, '100').expect(200)).body as Diagnosis;
 
-    expect(body.signals).toEqual([
+    expect(
+      body.signals.filter((signal) => signal.pillar !== 'listing'),
+    ).toEqual([
       expect.objectContaining({ code: 'item_status', status: 'attention' }),
       expect.objectContaining({
         code: 'shop_performance',
@@ -185,5 +193,167 @@ describe('Listing diagnosis (e2e)', () => {
     expect(
       shopee.calls.filter((call) => call.path.endsWith('get_shop_performance')),
     ).toHaveLength(1);
+  });
+  const saboneteira = {
+    item_id: 100,
+    item_name: 'Saboneteira Porta Sabonete em Barra para Banheiro Lavabo',
+    item_status: 'NORMAL',
+    deboost: false,
+  };
+  const listingSignal = (body: Diagnosis, code: string) =>
+    body.signals.find((signal) => signal.code === code);
+
+  it('compares the listing with the rule or the reference', async () => {
+    fake.items = [saboneteira];
+    fake.images = ['1.jpg', '2.jpg'];
+    fake.videos = [];
+    fake.extra = { rating_star: 4.49, comment_count: 12 };
+    fake.tree = [
+      {
+        attribute_id: 1,
+        mandatory: true,
+        name: 'Bluetooth',
+        multi_lang: [{ language: 'pt-BR', value: 'Contém Bluetooth?' }],
+      },
+      { attribute_id: 2, mandatory: false, name: 'Material' },
+      { attribute_id: 3, mandatory: false, name: 'Cor' },
+    ];
+    fake.attributes = [
+      {
+        attribute_id: 2,
+        attribute_value_list: [{ value_id: 5, original_value_name: 'Inox' }],
+        is_mandatory: false,
+      },
+    ];
+    fake.keywords = [
+      { keyword: 'lavabo', quality_score: 10, search_volume: 900 },
+      { keyword: 'saboneteira banheiro', quality_score: 9, search_volume: 500 },
+      { keyword: 'saboneteira inox', quality_score: 10, search_volume: 400 },
+      { keyword: 'porta sabão', quality_score: 7, search_volume: 99999 },
+    ];
+    const { bearer } = await connected();
+
+    const body = (await diagnose(bearer, '100').expect(200)).body as Diagnosis;
+
+    expect(body.keywords).toEqual([
+      { keyword: 'lavabo', searchVolume: 900, inTitle: true, inFirst45: false },
+      {
+        keyword: 'saboneteira banheiro',
+        searchVolume: 500,
+        inTitle: true,
+        inFirst45: true,
+      },
+      {
+        keyword: 'saboneteira inox',
+        searchVolume: 400,
+        inTitle: false,
+        inFirst45: false,
+      },
+    ]);
+    expect(listingSignal(body, 'title_keywords')).toMatchObject({
+      status: 'ok',
+      source: 'reference',
+      value: ['saboneteira banheiro'],
+    });
+    expect(listingSignal(body, 'mandatory_attributes')).toEqual({
+      pillar: 'listing',
+      code: 'mandatory_attributes',
+      status: 'problem',
+      source: 'shopee',
+      value: ['Contém Bluetooth?'],
+      reference: null,
+    });
+    expect(listingSignal(body, 'optional_attributes')).toMatchObject({
+      status: 'ok',
+      source: 'reference',
+      value: { filled: 1, total: 2 },
+    });
+    expect(listingSignal(body, 'rating')).toMatchObject({
+      status: 'attention',
+      value: 4.49,
+      reference: 4.5,
+    });
+    expect(listingSignal(body, 'photos')).toMatchObject({
+      status: 'attention',
+      value: 2,
+    });
+    expect(listingSignal(body, 'video')?.status).toBe('attention');
+    expect(listingSignal(body, 'stock')?.status).toBe('not_enough_data');
+    expect(body.signals[0].status).toBe('problem');
+  });
+
+  it('returns reviews with only rating, text and date', async () => {
+    fake.items = [saboneteira];
+    fake.comments = [
+      {
+        comment_id: 1,
+        comment: 'Chegou certinho',
+        rating_star: 5,
+        create_time: 1_765_000_000,
+        buyer_username: 'maria.compradora',
+        media: { image_url_list: [] },
+      },
+    ];
+    const { bearer } = await connected();
+
+    const response = await diagnose(bearer, '100').expect(200);
+
+    expect((response.body as Diagnosis).reviews).toEqual([
+      {
+        rating: 5,
+        text: 'Chegou certinho',
+        date: '2025-12-06T05:46:40.000Z',
+      },
+    ]);
+    expect(response.text).not.toContain('maria.compradora');
+  });
+
+  it('marks only what depends on a failed read as not enough data', async () => {
+    fake.items = [saboneteira];
+    fake.keywords = [
+      { keyword: 'saboneteira', quality_score: 10, search_volume: 10 },
+    ];
+    fake.failing = 'get_recommended_keyword_list';
+    const { bearer } = await connected();
+
+    const body = (await diagnose(bearer, '100').expect(200)).body as Diagnosis;
+
+    expect(listingSignal(body, 'title_keywords')?.status).toBe(
+      'not_enough_data',
+    );
+    expect(body.keywords).toEqual([]);
+    expect(listingSignal(body, 'photos')?.status).toBe('ok');
+    expect(
+      shopee.calls.filter((call) =>
+        call.path.endsWith('get_recommended_keyword_list'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('names the active variants of the synced product with no stock', async () => {
+    const catalog = new FakeCatalog();
+    catalog.products = [
+      {
+        id: 100,
+        name: saboneteira.item_name,
+        models: [
+          { id: 1, name: 'Branca', price: 20, stock: 0 },
+          { id: 2, name: 'Preta', price: 20, stock: 4 },
+        ],
+      },
+    ];
+    const user = await connectedCatalog(app, shopee, catalog);
+    await user.sync();
+    fake.items = [saboneteira];
+    shopee.answer = (call) => fake.answer(call);
+
+    const body = (await diagnose(user.bearer, '100').expect(200))
+      .body as Diagnosis;
+
+    expect(listingSignal(body, 'stock')).toMatchObject({
+      status: 'attention',
+      source: 'reference',
+      value: ['Branca'],
+    });
   });
 });

@@ -32,9 +32,10 @@ chamadas da loja ([ADR-016](ADR-016-um-ritmo-de-chamadas.md)).
 - **O que o lojista fez não é bloqueio.** `UNLIST` e `SELLER_DELETE` saem como `attention`, como
   `REVIEWING`; só `BANNED`, `SHOPEE_DELETE` e `deboost` verdadeiro são `problem`. Status desconhecido
   sai `attention` com o valor recebido, e o `value` leva todos os campos que a Shopee devolver.
-- **O nome vem da Shopee.** A própria `get_item_violation_info` devolve `item_name`; a primeira
-  entrega não precisa do catálogo nem da `get_item_base_info`, que entram quando houver sinal de
-  anúncio e de estoque.
+- **O nome vem da Shopee; o catálogo só dá as variações.** O `name` é o `item_name` da
+  `get_item_base_info`, a mesma leitura principal que dá fotos, vídeo e atributos. O
+  `PRODUCT_CATALOG` entra só para o estoque das variações; produto fora do catálogo deixa o sinal
+  `stock` como `not_enough_data` em vez de impedir o diagnóstico.
 
 Rejeitado: conferir o dono pelo catálogo local, que daria 404 justamente para item banido ou em
 análise, nunca sincronizado.
@@ -46,8 +47,8 @@ Rejeitado: um texto único escrito pela IA; o front não conseguiria ordenar, fi
 é regra da Shopee.
 
 ## Consequências
-- Cada diagnóstico gasta pelo menos 2 chamadas na Shopee (mais nas próximas fatias) e espera o
-  pacer; o throttle do insights (10 por minuto) limita o abuso.
+- Cada diagnóstico gasta 7 chamadas na Shopee e espera o pacer em cada uma; o throttle do insights
+  (10 por minuto) limita o abuso.
 - Sem histórico: comparar antes e depois de aplicar as sugestões (a v2) vai pedir uma decisão nova
   sobre o que guardar.
 - Um campo novo que a Shopee passe a mandar no status do anúncio chega ao front sem mudança de
