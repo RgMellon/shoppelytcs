@@ -72,6 +72,15 @@ describe('listing suggestions', () => {
     ['Duplique o anúncio para ganhar alcance.', ''],
     ['Republique o produto.', ''],
     ['Apague e recrie o anúncio do zero.', ''],
+    ['Exclua o anúncio e suba de novo.', ''],
+    [
+      'Apague o fundo bagunçado e crie um fundo branco liso.',
+      'Apague o fundo bagunçado e crie um fundo branco liso.',
+    ],
+    [
+      'Exclua os objetos ao redor e crie um cenário de banheiro.',
+      'Exclua os objetos ao redor e crie um cenário de banheiro.',
+    ],
     ['Crie um novo anúncio com outra capa.', ''],
     [
       'Ofereça duplicar a quantidade no kit.',
@@ -110,6 +119,32 @@ describe('listing suggestions', () => {
     });
 
     expect(result.titles).toEqual(['Saboneteira Inox 15 cm']);
+  });
+
+  it('does not take review dates, the image ratio or the photo plan as data sent', () => {
+    const item = listing({
+      name: 'Saboneteira Inox',
+      description: 'Saboneteira',
+      attributes: [],
+      keywords: [],
+      imageRatio: '3:4',
+      reviews: [{ rating: 5, text: 'ótima', date: '2026-12-02T14:33:21.000Z' }],
+    });
+
+    const result = suggest(
+      {
+        titles: [
+          'Kit 2 Saboneteiras',
+          'Kit 14 Saboneteiras',
+          'Kit 3 Saboneteiras',
+        ],
+        description: 'Kit com 33 peças.',
+      },
+      item,
+    );
+
+    expect(result.titles).toEqual([]);
+    expect(result.unverified).toEqual(['33']);
   });
 
   it('keeps at most 3 titles', () => {

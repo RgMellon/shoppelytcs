@@ -49,7 +49,7 @@ const FORBIDDEN = [
     `\\b${ON_LISTING}[^.!?\\n]*\\ban[úu]ncio|\\ban[úu]ncio[^.!?\\n]*\\b${ON_LISTING}`,
     'i',
   ),
-  /\b(apag|exclu|delet)\w*[^.!?\n]*\b(re)?cri(e|ar|ando|em)\b/i,
+  /\b(apag|exclu|delet)\w*\s+(o|os|esse|este|seu|seus)?\s*an[úu]ncios?\b/i,
   /\b(novo|outro) an[úu]ncio|\ban[úu]ncio (novo|separado)/i,
 ];
 const SENTENCE = /[^.!?\n]+[.!?]*/g;
@@ -98,10 +98,20 @@ export function suggestionData(listing: Listing) {
 
 export function suggestions(
   reply: ModelSuggestions,
-  sent: object,
+  sent: ReturnType<typeof suggestionData>,
   listing: Pick<Listing, 'images' | 'imageRatio'>,
 ): ListingSuggestions {
-  const known = [{ sent: JSON.stringify(sent) }];
+  const known = [
+    {
+      facts: JSON.stringify({
+        title: sent.title,
+        description: sent.description,
+        attributes: sent.attributes,
+        keywords: sent.keywords,
+        reviews: sent.reviews.map(({ rating, text }) => ({ rating, text })),
+      }),
+    },
+  ];
   const description = withoutForbidden(reply.description);
   const photoCritique = withoutForbidden(reply.photoCritique);
   const ratio = `Proporção ${listing.imageRatio ?? DEFAULT_RATIO}.`;

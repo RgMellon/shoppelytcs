@@ -179,8 +179,8 @@ sequenceDiagram
 
 | Regra (no código, não no modelo) | O que faz |
 | --- | --- |
-| Frases proibidas | remove a frase que manda duplicar, republicar, apagar e recriar o anúncio ou criar outro anúncio, em todos os textos; um título com isso é descartado. "duplique o anúncio" sai; "duplicar a quantidade no kit" e "recrie a foto" ficam |
-| Número não verificado | título com número que não está nos dados enviados é descartado (podem vir menos de 3); na descrição e na crítica o número fica e é listado em `unverified`. "Kit 2 peças" sem "2" nos dados sai; "15 cm" com atributo `15 CM` fica |
+| Frases proibidas | remove a frase que manda duplicar, republicar, apagar e recriar o anúncio ou criar outro anúncio, em todos os textos; um título com isso é descartado. "duplique o anúncio" e "exclua o anúncio" saem; "duplicar a quantidade no kit", "recrie a foto" e "apague o fundo e crie um fundo branco" ficam |
+| Número não verificado | título com número que não está nos dados enviados é descartado (podem vir menos de 3); na descrição e na crítica o número fica e é listado em `unverified`. "Kit 2 peças" sem "2" nos dados sai; "15 cm" com atributo `15 CM` fica. Contam título, descrição, atributos, palavras-chave e nota e texto das avaliações; datas das avaliações, proporção e plano das fotos não contam |
 | Plano das fotos | o 1º prompt é da capa (`cover`); os outros 3 são da 2ª, 3ª e 4ª fotos (`existing`) ou, se o anúncio tem menos fotos, fotos novas a partir da capa (`new`, `imageUrl` da capa) |
 | Fim fixo do prompt | todo prompt termina com a proporção do anúncio (`image_ratio`, ou 1:1 quando não vem) e com o trecho fixo `KEEP_PRODUCT`: produto idêntico (forma, cor, tamanho, quantidade, sem itens a mais) e sem texto, selo, logo ou marca d'água |
 | Instrução ao modelo | sem marca de terceiros nem termos que não descrevem o produto nos títulos; só as palavras-chave sugeridas para o item; foto tratada como boa prática, não como regra da Shopee |
