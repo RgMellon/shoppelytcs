@@ -10,14 +10,20 @@ import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.
 import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
 import { AskProductQuestionUseCase } from './application/use-cases/ask-product-question.use-case';
 import { DiagnoseListingUseCase } from './application/use-cases/diagnose-listing.use-case';
+import { SuggestListingImprovementsUseCase } from './application/use-cases/suggest-listing-improvements.use-case';
 import { CHAT_MODEL, type ChatModel } from './domain/chat-model';
 import { LISTING_SOURCE, type ListingSource } from './domain/listing-diagnosis';
+import {
+  SUGGESTION_MODEL,
+  type SuggestionModel,
+} from './domain/listing-suggestions';
 import { PRODUCT_CATALOG, type ProductCatalog } from './domain/product-catalog';
 import {
   PRODUCT_FIGURES,
   type ProductFiguresReader,
 } from './domain/product-figures';
 import { GeminiChatModel } from './infra/gemini/gemini.chat-model';
+import { GeminiSuggestionModel } from './infra/gemini/gemini.suggestion-model';
 import { CatalogProductCatalog } from './infra/sources/catalog.product-catalog';
 import { ShopeeListingSource } from './infra/sources/shopee.listing-source';
 import { ProfitabilityProductFiguresReader } from './infra/sources/profitability.product-figures.reader';
@@ -37,6 +43,15 @@ import { InsightsController } from './interface/insights.controller';
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
         new GeminiChatModel(
+          () => config.get<string>('GEMINI_API_KEY'),
+          () => config.get<string>('GEMINI_MODEL'),
+        ),
+    },
+    {
+      provide: SUGGESTION_MODEL,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        new GeminiSuggestionModel(
           () => config.get<string>('GEMINI_API_KEY'),
           () => config.get<string>('GEMINI_MODEL'),
         ),
@@ -76,6 +91,12 @@ import { InsightsController } from './interface/insights.controller';
         catalog: ProductCatalog,
         figures: ProductFiguresReader,
       ) => new DiagnoseListingUseCase(listings, catalog, figures),
+    },
+    {
+      provide: SuggestListingImprovementsUseCase,
+      inject: [LISTING_SOURCE, SUGGESTION_MODEL],
+      useFactory: (listings: ListingSource, model: SuggestionModel) =>
+        new SuggestListingImprovementsUseCase(listings, model),
     },
   ],
 })

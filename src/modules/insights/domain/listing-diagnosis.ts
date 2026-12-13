@@ -37,11 +37,19 @@ export interface Review {
   date: string;
 }
 
+export interface ListingAttribute {
+  id: number;
+  values: string[];
+}
+
 export interface Listing {
   name: string;
+  description: string;
   violation: Record<string, unknown>;
   images: string[];
+  imageRatio: string | null;
   videos: number;
+  attributes: ListingAttribute[];
   filledAttributes: number[];
   categoryAttributes: CategoryAttribute[] | null;
   extra: {

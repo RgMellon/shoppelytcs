@@ -218,9 +218,12 @@ describe('listingSignals', () => {
 
   const listing = (change: Partial<Listing> = {}): Listing => ({
     name: 'Saboneteira',
+    description: '',
     violation: {},
     images: ['1', '2', '3', '4', '5'],
+    imageRatio: null,
     videos: 1,
+    attributes: [],
     filledAttributes: [],
     categoryAttributes: [],
     extra: { rating: 4.8, comments: 10, views: null },

@@ -2,7 +2,8 @@
 
 O lojista escolhe um produto e recebe uma lista de sinais: se a Shopee bloqueou ou limitou o
 anúncio, o que no anúncio está fora do padrão, como o mercado está reagindo (vendas e Ads) e como a
-loja está nas metas da própria Shopee. Nada é guardado nem escrito na Shopee: cada
+loja está nas metas da própria Shopee. Se pedir, recebe também sugestões da IA (títulos, descrição,
+crítica das fotos e 4 prompts de imagem). Nada é guardado nem escrito na Shopee: cada
 chamada lê de novo.
 
 ## Rota
@@ -122,6 +123,74 @@ sinais delas saem `not_enough_data` e o resto responde normalmente.
 | métrica da loja (`late_shipment_rate`, `response_rate`, ...) | shop | shopee | `value` é o período atual e `reference` a meta da Shopee (`value`, `comparator`); fora da meta → problem, senão ok. Métrica sem período atual é omitida |
 | `shop_performance` | shop | shopee | só aparece, como `not_enough_data`, quando a saúde da loja não pôde ser lida |
 
+## Sugestões da IA
+
+`POST /insights/products/:itemId/diagnosis/suggestions` (JWT obrigatório, sem corpo). Só roda quando
+o lojista pede. Lê o anúncio de novo na Shopee (a mesma leitura do diagnóstico, sem cache) e manda ao
+Gemini as fotos por URL, sem upload, junto com título, descrição, atributos, palavras-chave sugeridas
+para o item e avaliações (só nota, texto e data). Nada é gerado nem editado como imagem: a rota
+devolve prompts para o lojista colar no gerador que já usa, junto com a foto.
+
+```json
+{
+  "titles": ["Saboneteira Inox 15 cm"],
+  "description": "Saboneteira de inox...",
+  "photoCritique": "A capa tem fundo escuro...",
+  "imagePrompts": [
+    { "photo": "cover", "imageUrl": "https://cf.shopee.com.br/file/a", "prompt": "... Proporção 3:4. Mantenha o produto idêntico ..." },
+    { "photo": "existing", "imageUrl": "https://cf.shopee.com.br/file/b", "prompt": "..." },
+    { "photo": "new", "imageUrl": "https://cf.shopee.com.br/file/a", "prompt": "..." },
+    { "photo": "new", "imageUrl": "https://cf.shopee.com.br/file/a", "prompt": "..." }
+  ],
+  "unverified": ["8"]
+}
+```
+
+| Status | Quando |
+| --- | --- |
+| `200` | sugestões geradas |
+| `400` | `itemId` não numérico |
+| `404 product_not_found` | a loja do usuário não tem o item (o modelo nem é chamado) |
+| `409`/`403`/`502 shopee_request_failed` | os mesmos erros de Shopee do diagnóstico |
+| `502 model_unavailable` | o Gemini falhou, demorou mais de 60 s ou respondeu fora do formato |
+| `503 model_not_configured` | sem `GEMINI_API_KEY` |
+| `429` | o mesmo limite de 10 por minuto do insights |
+
+```mermaid
+sequenceDiagram
+    participant F as Front
+    participant C as InsightsController
+    participant U as SuggestListingImprovementsUseCase
+    participant L as ShopeeListingSource
+    participant R as Regras (domain)
+    participant M as GeminiSuggestionModel
+    F->>C: POST /insights/products/:itemId/diagnosis/suggestions
+    C->>U: userId (JWT), itemId
+    U->>L: read(userId, itemId), os mesmos GETs do diagnóstico
+    alt item não é da loja
+        U-->>F: 404 product_not_found
+    end
+    U->>R: suggestionData: textos, atributos, palavras-chave, avaliações, plano das 4 fotos
+    U->>M: instrução, dados em JSON e fotos por URL
+    M-->>U: JSON com títulos, descrição, crítica e 4 prompts
+    U->>R: suggestions: filtra, confere números, monta os prompts
+    U-->>F: títulos, descrição, crítica, imagePrompts, unverified
+```
+
+| Regra (no código, não no modelo) | O que faz |
+| --- | --- |
+| Frases proibidas | remove a frase que manda duplicar, republicar, apagar e recriar o anúncio ou criar outro anúncio, em todos os textos; um título com isso é descartado. "duplique o anúncio" sai; "duplicar a quantidade no kit" e "recrie a foto" ficam |
+| Número não verificado | título com número que não está nos dados enviados é descartado (podem vir menos de 3); na descrição e na crítica o número fica e é listado em `unverified`. "Kit 2 peças" sem "2" nos dados sai; "15 cm" com atributo `15 CM` fica |
+| Plano das fotos | o 1º prompt é da capa (`cover`); os outros 3 são da 2ª, 3ª e 4ª fotos (`existing`) ou, se o anúncio tem menos fotos, fotos novas a partir da capa (`new`, `imageUrl` da capa) |
+| Fim fixo do prompt | todo prompt termina com a proporção do anúncio (`image_ratio`, ou 1:1 quando não vem) e com o trecho fixo `KEEP_PRODUCT`: produto idêntico (forma, cor, tamanho, quantidade, sem itens a mais) e sem texto, selo, logo ou marca d'água |
+| Instrução ao modelo | sem marca de terceiros nem termos que não descrevem o produto nos títulos; só as palavras-chave sugeridas para o item; foto tratada como boa prática, não como regra da Shopee |
+
+Numa chamada real com uma foto pública e dados inventados, o Gemini levou cerca de 15 s; a leitura da
+Shopee soma 1 a 2 s. Um cache da leitura entre o diagnóstico e as sugestões ficou de fora por isso
+(ganho pequeno, e o risco de mandar ao modelo um título ou foto que o lojista já corrigiu). Se a rota
+ficar lenta na prática, o primeiro passo é uma leitura enxuta só com o que as sugestões usam; o
+segundo, um cache curto em memória que só as sugestões leem.
+
 ## Onde está no código
 
 | O quê | Arquivo |
@@ -132,6 +201,9 @@ sinais delas saem `not_enough_data` e o resto responde normalmente.
 | Variações e estoque | `src/modules/insights/infra/sources/catalog.product-catalog.ts` |
 | Vendas, impressões, cliques e ROAS | `PRODUCT_FIGURES` → `src/modules/profitability/domain/product-figures.ts` (`adsPerformance`), com a mesma atribuição do gasto: só campanhas de um item só |
 | Leitura na Shopee, só `GET` | `src/modules/insights/infra/sources/shopee.listing-source.ts` |
-| e2e | `test/listing-diagnosis.e2e-spec.ts` |
+| Sugestões: caso de uso | `src/modules/insights/application/use-cases/suggest-listing-improvements.use-case.ts` |
+| Sugestões: instrução, filtro, conferência de números, plano das fotos e `KEEP_PRODUCT` | `src/modules/insights/domain/listing-suggestions.ts` (testes em `listing-suggestions.spec.ts`) |
+| Sugestões: chamada ao Gemini com fotos por URL | `src/modules/insights/infra/gemini/gemini.suggestion-model.ts`; o envio HTTP é compartilhado com o chat em `gemini.interactions.ts` |
+| e2e | `test/listing-diagnosis.e2e-spec.ts`, `test/listing-suggestions.e2e-spec.ts` |
 
 Decisões e alternativas rejeitadas: [ADR-030](adrs/ADR-030-diagnostico-lido-na-shopee.md).

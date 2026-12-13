@@ -11,6 +11,7 @@ export interface FakeItem {
 export class FakeListings {
   items: FakeItem[] = [];
   metrics: Record<string, unknown>[] = [];
+  description = 'Saboneteira de inox para banheiro';
   images: string[] = ['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg'];
   videos: unknown[] = [{ video_url: 'v.mp4' }];
   attributes: Record<string, unknown>[] = [];
@@ -43,6 +44,7 @@ export class FakeListings {
                 {
                   item_id: item.item_id,
                   item_name: item.item_name,
+                  description: this.description,
                   category_id: 101143,
                   attribute_list: this.attributes,
                   image: { image_url_list: this.images, image_ratio: '1:1' },

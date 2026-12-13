@@ -23,12 +23,13 @@ const answers: Record<string, Answer> = {
         {
           item_id: 100,
           item_name: 'Saboneteira Porta Sabonete',
+          description: 'Saboneteira de inox',
           category_id: 101143,
           attribute_list: [
             {
               attribute_id: 7,
               attribute_value_list: [
-                { value_id: 0, original_value_name: '15' },
+                { value_id: 0, original_value_name: '15', value_unit: 'cm' },
               ],
               is_mandatory: false,
             },
@@ -150,9 +151,12 @@ describe('ShopeeListingSource', () => {
 
     expect(listing).toEqual({
       name: 'Saboneteira Porta Sabonete',
+      description: 'Saboneteira de inox',
       violation: expect.objectContaining({ item_status: 'NORMAL' }) as object,
       images: ['a.jpg', 'b.jpg'],
+      imageRatio: '3:4',
       videos: 1,
+      attributes: [{ id: 7, values: ['15 cm'] }],
       filledAttributes: [7],
       categoryAttributes: [
         { id: 8, name: 'Contém Bluetooth', mandatory: true },

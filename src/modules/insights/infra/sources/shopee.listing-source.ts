@@ -61,18 +61,28 @@ export class ShopeeListingSource implements ListingSource {
         this.once(() => this.keywords(session, itemId)),
         this.once(() => this.shopMetrics(session)),
       ]);
+    const attributes = records(base.attribute_list ?? [])
+      .map((attribute) => ({
+        id: integer(attribute.attribute_id),
+        values: records(attribute.attribute_value_list ?? []).map((value) =>
+          [
+            optionalText(value.original_value_name),
+            optionalText(value.value_unit),
+          ]
+            .filter(Boolean)
+            .join(' '),
+        ),
+      }))
+      .filter((attribute) => attribute.values.length > 0);
     return {
       name: text(base.item_name),
+      description: optionalText(base.description) ?? '',
       violation,
       images: texts(image.image_url_list),
+      imageRatio: optionalText(image.image_ratio),
       videos: Array.isArray(base.video_info) ? base.video_info.length : 0,
-      filledAttributes: records(base.attribute_list ?? [])
-        .filter(
-          (attribute) =>
-            Array.isArray(attribute.attribute_value_list) &&
-            attribute.attribute_value_list.length > 0,
-        )
-        .map((attribute) => integer(attribute.attribute_id)),
+      attributes,
+      filledAttributes: attributes.map((attribute) => attribute.id),
       categoryAttributes,
       extra,
       reviews,
