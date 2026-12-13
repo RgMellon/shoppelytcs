@@ -1,11 +1,17 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { type Pacer, sleep } from '../../common/shopee/pacer';
+import { PacerModule, SHOPEE_PACER } from '../../common/shopee/pacer.module';
 import { ReadCatalogUseCase } from '../catalog/application/use-cases/read-catalog.use-case';
 import { CatalogModule } from '../catalog/catalog.module';
 import { ReadProductFiguresUseCase } from '../profitability/application/use-cases/read-product-figures.use-case';
 import { ProfitabilityModule } from '../profitability/profitability.module';
+import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.gateway';
+import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
 import { AskProductQuestionUseCase } from './application/use-cases/ask-product-question.use-case';
+import { DiagnoseListingUseCase } from './application/use-cases/diagnose-listing.use-case';
 import { CHAT_MODEL, type ChatModel } from './domain/chat-model';
+import { LISTING_SOURCE, type ListingSource } from './domain/listing-diagnosis';
 import { PRODUCT_CATALOG, type ProductCatalog } from './domain/product-catalog';
 import {
   PRODUCT_FIGURES,
@@ -13,11 +19,17 @@ import {
 } from './domain/product-figures';
 import { GeminiChatModel } from './infra/gemini/gemini.chat-model';
 import { CatalogProductCatalog } from './infra/sources/catalog.product-catalog';
+import { ShopeeListingSource } from './infra/sources/shopee.listing-source';
 import { ProfitabilityProductFiguresReader } from './infra/sources/profitability.product-figures.reader';
 import { InsightsController } from './interface/insights.controller';
 
 @Module({
-  imports: [ProfitabilityModule, CatalogModule],
+  imports: [
+    ProfitabilityModule,
+    CatalogModule,
+    ShopeeConnectionModule,
+    PacerModule,
+  ],
   controllers: [InsightsController],
   providers: [
     {
@@ -49,6 +61,18 @@ import { InsightsController } from './interface/insights.controller';
         products: ProductFiguresReader,
         catalog: ProductCatalog,
       ) => new AskProductQuestionUseCase(model, products, catalog),
+    },
+    {
+      provide: LISTING_SOURCE,
+      inject: [ShopeeShopGateway, SHOPEE_PACER],
+      useFactory: (gateway: ShopeeShopGateway, pacer: Pacer) =>
+        new ShopeeListingSource(gateway, pacer, sleep),
+    },
+    {
+      provide: DiagnoseListingUseCase,
+      inject: [LISTING_SOURCE],
+      useFactory: (listings: ListingSource) =>
+        new DiagnoseListingUseCase(listings),
     },
   ],
 })
