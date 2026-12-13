@@ -6,6 +6,8 @@ export interface AdTotals {
   expenseCents: number;
   directGmvCents: number;
   directOrders: number;
+  impressions: number;
+  clicks: number;
 }
 
 export function ownerItemOf(campaign: AdCampaign): string | null {
@@ -28,6 +30,8 @@ export function adTotals(campaigns: AdCampaign[], window: DayRange): AdTotals {
     expenseCents: sum(days, (day) => cents(day.expense)),
     directGmvCents: sum(days, (day) => cents(day.directGmv)),
     directOrders: sum(days, (day) => day.directOrders),
+    impressions: sum(days, (day) => day.impressions),
+    clicks: sum(days, (day) => day.clicks),
   };
 }
 

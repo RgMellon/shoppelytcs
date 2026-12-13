@@ -134,6 +134,8 @@ export function adsPerformance(
     expense: reais(totals.expenseCents),
     directOrders: totals.directOrders,
     directSales: reais(totals.directGmvCents),
+    impressions: totals.impressions,
+    clicks: totals.clicks,
     roas: ratio(totals.directGmvCents, totals.expenseCents),
     breakEvenRoas: profit.breakEvenRoas,
     costPerDirectOrder: totals.directOrders

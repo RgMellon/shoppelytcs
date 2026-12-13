@@ -132,6 +132,7 @@ export class ShopeeListingSource implements ListingSource {
     return {
       rating: optionalNumber(item.rating_star),
       comments: optionalNumber(item.comment_count) ?? 0,
+      views: optionalNumber(item.views),
     };
   }
 

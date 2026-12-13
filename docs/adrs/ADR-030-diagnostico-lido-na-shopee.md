@@ -34,8 +34,9 @@ chamadas da loja ([ADR-016](ADR-016-um-ritmo-de-chamadas.md)).
   sai `attention` com o valor recebido, e o `value` leva todos os campos que a Shopee devolver.
 - **O nome vem da Shopee; o catálogo só dá as variações.** O `name` é o `item_name` da
   `get_item_base_info`, a mesma leitura principal que dá fotos, vídeo e atributos. O
-  `PRODUCT_CATALOG` entra só para o estoque das variações; produto fora do catálogo deixa o sinal
-  `stock` como `not_enough_data` em vez de impedir o diagnóstico.
+  `PRODUCT_CATALOG` entra só para o estoque das variações, e o `PRODUCT_FIGURES` para vendas,
+  impressões, cliques e ROAS. Produto fora do catálogo deixa `stock` e os sinais de mercado como
+  `not_enough_data` em vez de impedir o diagnóstico.
 
 Rejeitado: conferir o dono pelo catálogo local, que daria 404 justamente para item banido ou em
 análise, nunca sincronizado.

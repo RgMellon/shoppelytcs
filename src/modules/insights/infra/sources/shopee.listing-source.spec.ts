@@ -59,7 +59,9 @@ const answers: Record<string, Answer> = {
   }),
   'product/get_item_extra_info': () => ({
     response: {
-      item_list: [{ item_id: 100, rating_star: 4.7, comment_count: 2 }],
+      item_list: [
+        { item_id: 100, rating_star: 4.7, comment_count: 2, views: 31 },
+      ],
     },
   }),
   'product/get_comment': () => ({
@@ -156,7 +158,7 @@ describe('ShopeeListingSource', () => {
         { id: 8, name: 'Contém Bluetooth', mandatory: true },
         { id: 7, name: 'Size', mandatory: false },
       ],
-      extra: { rating: 4.7, comments: 2 },
+      extra: { rating: 4.7, comments: 2, views: 31 },
       reviews: [
         { rating: 5, text: 'ótimo', date: '2023-11-16T02:00:00.000Z' },
         { rating: 4, text: 'bom', date: '2023-11-14T22:13:20.000Z' },

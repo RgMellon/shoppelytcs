@@ -44,7 +44,11 @@ export interface Listing {
   videos: number;
   filledAttributes: number[];
   categoryAttributes: CategoryAttribute[] | null;
-  extra: { rating: number | null; comments: number } | null;
+  extra: {
+    rating: number | null;
+    comments: number;
+    views: number | null;
+  } | null;
   reviews: Review[] | null;
   keywords: SuggestedKeyword[] | null;
   shopMetrics: ShopMetric[] | null;
@@ -71,7 +75,20 @@ export const REFERENCE = {
   minPhotos: 5,
   minVideos: 1,
   optionalShare: 0.5,
+  salesDays: 30,
+  minAdImpressions: 300,
+  minAdCtr: 0.015,
 } as const;
+
+export interface MarketFigures {
+  sales: { units7d: number; units30d: number } | null;
+  ads: {
+    impressions: number;
+    clicks: number;
+    roas: number | null;
+    breakEvenRoas: number | null;
+  } | null;
+}
 
 export interface ListingSource {
   read(userId: string, itemId: string): Promise<Listing | null>;
@@ -313,4 +330,52 @@ function positionedWords(text: string) {
     word: match[0],
     at: match.index,
   }));
+}
+
+export function marketSignals(
+  { sales, ads }: MarketFigures,
+  views: number | null,
+): Signal[] {
+  const market = { pillar: 'market', source: 'reference' } as const;
+  const ctr = ads?.impressions ? ads.clicks / ads.impressions : null;
+  return [
+    {
+      ...market,
+      code: 'sales_30d',
+      status: !sales
+        ? 'not_enough_data'
+        : sales.units30d === 0
+          ? 'problem'
+          : 'ok',
+      value: sales && { ...sales, views },
+      reference: { days: REFERENCE.salesDays, minUnits: 1 },
+    },
+    {
+      ...market,
+      code: 'ads_ctr',
+      status:
+        !ads || ads.impressions < REFERENCE.minAdImpressions
+          ? 'not_enough_data'
+          : ctr! < REFERENCE.minAdCtr
+            ? 'attention'
+            : 'ok',
+      value: ads && { impressions: ads.impressions, clicks: ads.clicks, ctr },
+      reference: {
+        ctr: REFERENCE.minAdCtr,
+        minImpressions: REFERENCE.minAdImpressions,
+      },
+    },
+    {
+      ...market,
+      code: 'ads_roas',
+      status:
+        !ads || ads.roas === null || ads.breakEvenRoas === null
+          ? 'not_enough_data'
+          : ads.roas < ads.breakEvenRoas
+            ? 'problem'
+            : 'ok',
+      value: ads?.roas ?? null,
+      reference: ads?.breakEvenRoas ?? null,
+    },
+  ];
 }

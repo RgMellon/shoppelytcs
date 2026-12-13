@@ -3,6 +3,8 @@ import {
   bySeverity,
   keywordMatches,
   listingSignals,
+  marketSignals,
+  type MarketFigures,
   shopSignals,
   type CategoryAttribute,
   type Listing,
@@ -221,7 +223,7 @@ describe('listingSignals', () => {
     videos: 1,
     filledAttributes: [],
     categoryAttributes: [],
-    extra: { rating: 4.8, comments: 10 },
+    extra: { rating: 4.8, comments: 10, views: null },
     reviews: [],
     keywords: [{ keyword: 'saboneteira', qualityScore: 10, searchVolume: 1 }],
     shopMetrics: [],
@@ -338,7 +340,8 @@ describe('listingSignals', () => {
 
     it('is not enough data with no reviews or no extra info', () => {
       expect(
-        signal('rating', { extra: { rating: 0, comments: 0 } })?.status,
+        signal('rating', { extra: { rating: 0, comments: 0, views: null } })
+          ?.status,
       ).toBe('not_enough_data');
       expect(signal('rating', { extra: null })?.status).toBe('not_enough_data');
     });
@@ -396,5 +399,104 @@ describe('listingSignals', () => {
         'not_enough_data',
       );
     });
+  });
+});
+
+describe('marketSignals', () => {
+  const ads = (
+    impressions: number,
+    clicks: number,
+    roas: number | null = 5,
+    breakEvenRoas: number | null = 3,
+  ): MarketFigures['ads'] => ({ impressions, clicks, roas, breakEvenRoas });
+  const signal = (code: string, figures: Partial<MarketFigures>, views = 40) =>
+    marketSignals(
+      { sales: { units7d: 1, units30d: 3 }, ads: ads(1000, 50), ...figures },
+      views,
+    ).find((candidate) => candidate.code === code);
+
+  it('marks every market signal as a reference', () => {
+    const signals = marketSignals(
+      { sales: { units7d: 0, units30d: 0 }, ads: ads(300, 4, 1, 3) },
+      null,
+    );
+
+    expect(
+      signals.map(({ pillar, code, source }) => [pillar, code, source]),
+    ).toEqual([
+      ['market', 'sales_30d', 'reference'],
+      ['market', 'ads_ctr', 'reference'],
+      ['market', 'ads_roas', 'reference'],
+    ]);
+  });
+
+  describe('sales_30d', () => {
+    it('is a problem with no unit sold in 30 days, showing views only as a value', () => {
+      expect(
+        signal('sales_30d', { sales: { units7d: 0, units30d: 0 } }, 12),
+      ).toMatchObject({
+        status: 'problem',
+        value: { units7d: 0, units30d: 0, views: 12 },
+      });
+    });
+
+    it('is ok with one unit', () => {
+      expect(
+        signal('sales_30d', { sales: { units7d: 0, units30d: 1 } })?.status,
+      ).toBe('ok');
+    });
+
+    it('is not enough data when orders are not synced', () => {
+      expect(signal('sales_30d', { sales: null })).toMatchObject({
+        status: 'not_enough_data',
+        value: null,
+      });
+    });
+  });
+
+  describe('ads_ctr', () => {
+    it.each([
+      [299, 10, 'not_enough_data'],
+      [300, 4, 'attention'],
+      [300, 5, 'ok'],
+    ])(
+      'reads %i impressions and %i clicks as %s',
+      (impressions, clicks, expected) => {
+        expect(
+          signal('ads_ctr', { ads: ads(impressions, clicks) })?.status,
+        ).toBe(expected);
+      },
+    );
+
+    it('shows impressions, clicks and the rate', () => {
+      expect(signal('ads_ctr', { ads: ads(300, 5) })).toMatchObject({
+        value: { impressions: 300, clicks: 5, ctr: 5 / 300 },
+        reference: { ctr: 0.015, minImpressions: 300 },
+      });
+    });
+
+    it('is not enough data when ads are not synced', () => {
+      expect(signal('ads_ctr', { ads: null })?.status).toBe('not_enough_data');
+    });
+  });
+
+  describe('ads_roas', () => {
+    it.each([
+      [2.99, 3, 'problem'],
+      [3, 3, 'ok'],
+      [5, null, 'not_enough_data'],
+      [null, 3, 'not_enough_data'],
+    ])(
+      'reads ROAS %p against break-even %p as %s',
+      (roas, breakEven, expected) => {
+        expect(
+          signal('ads_roas', { ads: ads(1000, 50, roas, breakEven) }),
+        ).toMatchObject({
+          status: expected,
+          value: roas,
+          reference: breakEven,
+        });
+      },
+    );
   });
 });

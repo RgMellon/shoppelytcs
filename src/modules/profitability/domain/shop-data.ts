@@ -53,6 +53,8 @@ export interface AdDay {
   expense: number;
   directGmv: number;
   directOrders: number;
+  impressions: number;
+  clicks: number;
 }
 
 export interface AdCampaign {

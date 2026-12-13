@@ -15,7 +15,7 @@ export class FakeListings {
   videos: unknown[] = [{ video_url: 'v.mp4' }];
   attributes: Record<string, unknown>[] = [];
   tree: Record<string, unknown>[] = [];
-  extra = { rating_star: 4.8, comment_count: 2 };
+  extra: Record<string, number> = { rating_star: 4.8, comment_count: 2 };
   comments: Record<string, unknown>[] = [];
   keywords: Record<string, unknown>[] = [];
   failing: string | null = null;

@@ -11,7 +11,9 @@ import {
 import { connectedCatalog } from './support/catalog-app';
 import { FakeCatalog } from './support/fake-catalog';
 import { FakeListings } from './support/fake-listings';
+import { adDay } from './support/fake-ads';
 import { FakeShopee } from './support/fake-shopee';
+import { ProfitabilityShop } from './support/profitability-app';
 
 interface Diagnosis {
   signals: Record<string, unknown>[];
@@ -86,7 +88,9 @@ describe('Listing diagnosis (e2e)', () => {
       checkedAt: expect.any(String) as string,
     });
     expect(
-      body.signals.filter((signal) => signal.pillar !== 'listing'),
+      body.signals.filter(
+        (signal) => signal.pillar === 'block' || signal.pillar === 'shop',
+      ),
     ).toEqual([
       {
         pillar: 'block',
@@ -181,7 +185,9 @@ describe('Listing diagnosis (e2e)', () => {
     const body = (await diagnose(bearer, '100').expect(200)).body as Diagnosis;
 
     expect(
-      body.signals.filter((signal) => signal.pillar !== 'listing'),
+      body.signals.filter(
+        (signal) => signal.pillar === 'block' || signal.pillar === 'shop',
+      ),
     ).toEqual([
       expect.objectContaining({ code: 'item_status', status: 'attention' }),
       expect.objectContaining({
@@ -355,5 +361,92 @@ describe('Listing diagnosis (e2e)', () => {
       source: 'reference',
       value: ['Branca'],
     });
+  });
+  describe('market', () => {
+    const world = new ProfitabilityShop(shopee);
+    const vaso = {
+      item_id: 100,
+      item_name: 'Vaso',
+      item_status: 'NORMAL',
+      deboost: false,
+    };
+
+    beforeEach(() => {
+      world.attach(app);
+      world.reset();
+    });
+
+    async function synced() {
+      const user = await world.synced();
+      fake.items = [vaso];
+      fake.extra = { rating_star: 4.8, comment_count: 2, views: 7 };
+      shopee.answer = (call) => fake.answer(call);
+      return user;
+    }
+
+    it('compares sales, ads CTR and ROAS with the reference', async () => {
+      world.ads.reset([
+        {
+          id: 1,
+          itemId: 100,
+          days: {
+            [adDay(2)]: {
+              expense: 80,
+              direct_gmv: 80,
+              direct_order: 1,
+              impression: 300,
+              clicks: 4,
+            },
+          },
+        },
+      ]);
+      const { bearer } = await synced();
+
+      const body = (await diagnose(bearer, '100').expect(200))
+        .body as Diagnosis;
+
+      expect(listingSignal(body, 'sales_30d')).toEqual({
+        pillar: 'market',
+        code: 'sales_30d',
+        status: 'ok',
+        source: 'reference',
+        value: { units7d: 10, units30d: 10, views: 7 },
+        reference: { days: 30, minUnits: 1 },
+      });
+      expect(listingSignal(body, 'ads_ctr')).toMatchObject({
+        status: 'attention',
+        value: { impressions: 300, clicks: 4 },
+      });
+      expect(listingSignal(body, 'ads_roas')).toMatchObject({
+        status: 'problem',
+        value: 1,
+      });
+    });
+
+    it('is a problem when nothing sold in 30 days', async () => {
+      world.orders.orders = [];
+      const { bearer } = await synced();
+
+      const body = (await diagnose(bearer, '100').expect(200))
+        .body as Diagnosis;
+
+      expect(listingSignal(body, 'sales_30d')).toMatchObject({
+        status: 'problem',
+        value: { units7d: 0, units30d: 0 },
+      });
+    });
+  });
+
+  it('has no market figures for a product outside the catalog', async () => {
+    fake.items = [saboneteira];
+    const { bearer } = await connected();
+
+    const body = (await diagnose(bearer, '100').expect(200)).body as Diagnosis;
+
+    expect(
+      body.signals
+        .filter((signal) => signal.pillar === 'market')
+        .map((signal) => signal.status),
+    ).toEqual(['not_enough_data', 'not_enough_data', 'not_enough_data']);
   });
 });

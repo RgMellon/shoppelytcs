@@ -1,7 +1,8 @@
 # Diagnóstico do anúncio
 
 O lojista escolhe um produto e recebe uma lista de sinais: se a Shopee bloqueou ou limitou o
-anúncio, o que no anúncio está fora do padrão e como a loja está nas metas da própria Shopee. Nada é guardado nem escrito na Shopee: cada
+anúncio, o que no anúncio está fora do padrão, como o mercado está reagindo (vendas e Ads) e como a
+loja está nas metas da própria Shopee. Nada é guardado nem escrito na Shopee: cada
 chamada lê de novo.
 
 ## Rota
@@ -56,7 +57,7 @@ chamada lê de novo.
 | `429` | mais de 10 chamadas por minuto nas rotas do insights |
 
 Um item fora do catálogo local (por exemplo, banido e por isso nunca sincronizado) é diagnosticado
-mesmo assim: quem diz se o item é da loja é a Shopee, chamada com a sessão da loja do usuário.
+mesmo assim, só sem os sinais de mercado e de estoque: quem diz se o item é da loja é a Shopee, chamada com a sessão da loja do usuário.
 
 ## Fluxo
 
@@ -69,6 +70,7 @@ sequenceDiagram
     participant S as SHOPEE_PACER
     participant G as ShopeeShopGateway
     participant K as PRODUCT_CATALOG
+    participant P as PRODUCT_FIGURES
     participant R as Regras (domain)
     F->>C: GET /insights/products/:itemId/diagnosis
     C->>U: userId (JWT), itemId
@@ -89,7 +91,10 @@ sequenceDiagram
     end
     L-->>U: anúncio, sem nome de comprador
     U->>K: variações e estoque, se o produto já foi sincronizado
-    U->>R: keywordMatches, blockSignals, listingSignals, shopSignals, bySeverity
+    opt produto no catálogo
+        U->>P: unidades de 7 e 30 dias; impressões, cliques e ROAS de 30 dias
+    end
+    U->>R: keywordMatches, blockSignals, listingSignals, marketSignals, shopSignals, bySeverity
     U-->>F: sinais, problemas primeiro, palavras-chave e avaliações
 ```
 
@@ -111,6 +116,9 @@ sinais delas saem `not_enough_data` e o resto responde normalmente.
 | `photos` | listing | reference | menos de 5 fotos → attention |
 | `video` | listing | reference | sem vídeo → attention |
 | `stock` | listing | reference | variação ativa com estoque 0 → attention, com os nomes; produto fora do catálogo local → not_enough_data |
+| `sales_30d` | market | reference | nenhuma unidade vendida nos últimos 30 dias fechados → problem; senão ok. `value` `{ units7d, units30d, views }`: as `views` da Shopee são só para exibir, a janela delas não é conhecida. Pedidos não sincronizados ou produto fora do catálogo → not_enough_data |
+| `ads_ctr` | market | reference | com 300 impressões ou mais em 30 dias, cliques ÷ impressões abaixo de 1,5% → attention; menos de 300 → not_enough_data (299 → not_enough_data; 300 com 4 cliques → attention; com 5 → ok) |
+| `ads_roas` | market | reference | ROAS de 30 dias abaixo do ROAS de equilíbrio → problem; sem ROAS de equilíbrio ou sem gasto → not_enough_data |
 | métrica da loja (`late_shipment_rate`, `response_rate`, ...) | shop | shopee | `value` é o período atual e `reference` a meta da Shopee (`value`, `comparator`); fora da meta → problem, senão ok. Métrica sem período atual é omitida |
 | `shop_performance` | shop | shopee | só aparece, como `not_enough_data`, quando a saúde da loja não pôde ser lida |
 
@@ -122,6 +130,7 @@ sinais delas saem `not_enough_data` e o resto responde normalmente.
 | Caso de uso | `src/modules/insights/application/use-cases/diagnose-listing.use-case.ts` |
 | Regras, tipos dos sinais e tabela de referência (`REFERENCE`) | `src/modules/insights/domain/listing-diagnosis.ts` (testes em `listing-diagnosis.spec.ts`) |
 | Variações e estoque | `src/modules/insights/infra/sources/catalog.product-catalog.ts` |
+| Vendas, impressões, cliques e ROAS | `PRODUCT_FIGURES` → `src/modules/profitability/domain/product-figures.ts` (`adsPerformance`), com a mesma atribuição do gasto: só campanhas de um item só |
 | Leitura na Shopee, só `GET` | `src/modules/insights/infra/sources/shopee.listing-source.ts` |
 | e2e | `test/listing-diagnosis.e2e-spec.ts` |
 

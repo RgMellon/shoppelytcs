@@ -37,12 +37,23 @@ export class ReadAdSpendUseCase {
         failedDays: [...(failures.get(campaign.campaignId) ?? [])],
         days: days
           .filter((day) => day.campaignId === campaign.campaignId)
-          .map(({ date, expense, directGmv, directOrders }) => ({
-            date,
-            expense,
-            directGmv,
-            directOrders,
-          })),
+          .map(
+            ({
+              date,
+              expense,
+              directGmv,
+              directOrders,
+              impressions,
+              clicks,
+            }) => ({
+              date,
+              expense,
+              directGmv,
+              directOrders,
+              impressions,
+              clicks,
+            }),
+          ),
       })),
     };
   }
