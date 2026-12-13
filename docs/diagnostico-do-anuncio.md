@@ -94,3 +94,5 @@ sinais delas saem `not_enough_data` e o resto responde normalmente.
 | Regras e tipos dos sinais | `src/modules/insights/domain/listing-diagnosis.ts` (testes em `listing-diagnosis.spec.ts`) |
 | Leitura na Shopee, só `GET` | `src/modules/insights/infra/sources/shopee.listing-source.ts` |
 | e2e | `test/listing-diagnosis.e2e-spec.ts` |
+
+Decisões e alternativas rejeitadas: [ADR-030](adrs/ADR-030-diagnostico-lido-na-shopee.md).
