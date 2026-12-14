@@ -1,7 +1,7 @@
 # Aba de custos: custo unitário
 
-**Situação:** pronto na branch `feat/unit-cost`, ainda não publicado. Publicar o front logo depois
-do backend: antes dele, a API recusa os campos novos; depois dele, recusa os antigos.
+**Situação:** a API já está em produção (PRs #13 e #14, 2026-12-11) e só aceita o contrato abaixo.
+Enquanto o front não for atualizado, salvar custo retorna 400.
 
 ## O que muda
 
