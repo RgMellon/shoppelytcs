@@ -67,6 +67,8 @@ export function adDay(back: number, over: Partial<AdDay> = {}): AdDay {
     expense: 80,
     directGmv: 160,
     directOrders: 2,
+    impressions: 1000,
+    clicks: 20,
     ...over,
   };
 }

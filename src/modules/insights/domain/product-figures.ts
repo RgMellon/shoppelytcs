@@ -55,6 +55,8 @@ export interface AdNumbers {
 }
 
 export interface AdsPerformance extends Completeness, AdNumbers {
+  impressions: number;
+  clicks: number;
   roas: number | null;
   breakEvenRoas: number | null;
   costPerDirectOrder: number | null;

@@ -159,6 +159,35 @@ describe('adsPerformance', () => {
     });
   });
 
+  it('adds impressions and clicks of the campaigns that spend for the product', () => {
+    const data = shop({
+      campaigns: [
+        campaign({
+          days: [
+            adDay(2, { impressions: 300, clicks: 4 }),
+            adDay(3, { impressions: 200, clicks: 6 }),
+            adDay(9, { impressions: 5000, clicks: 90 }),
+          ],
+        }),
+        campaign({
+          campaignId: '2',
+          itemIds: ['100', '200'],
+          days: [adDay(2, { impressions: 7000, clicks: 70 })],
+        }),
+        campaign({
+          campaignId: '3',
+          itemIds: ['200'],
+          days: [adDay(2, { impressions: 8000, clicks: 80 })],
+        }),
+      ],
+    });
+
+    expect(adsPerformance(data, product(), WEEK)).toMatchObject({
+      impressions: 500,
+      clicks: 10,
+    });
+  });
+
   it.each([
     ['nothing sold', shop({ items: [] })],
     [

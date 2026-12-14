@@ -4,6 +4,7 @@ export interface CatalogProduct {
   itemId: string;
   name: string;
   isActive: boolean;
+  variants: { name: string; isActive: boolean; stockAvailable: number }[];
 }
 
 export interface ProductCatalog {
