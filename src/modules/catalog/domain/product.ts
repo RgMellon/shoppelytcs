@@ -16,6 +16,14 @@ export interface SyncedVariant {
   originalPrice: number | null;
   stockAvailable: number;
   stockReserved: number;
+  tierIndex: number[];
+}
+
+export interface ProductOption {
+  tier: number;
+  position: number;
+  name: string;
+  imageUrl: string | null;
 }
 
 export interface SyncedProduct {
@@ -23,6 +31,8 @@ export interface SyncedProduct {
   name: string;
   status: string;
   hasModel: boolean;
+  images: string[];
+  options: ProductOption[];
   variants: SyncedVariant[];
 }
 
@@ -34,6 +44,20 @@ export interface Variant extends SyncedVariant {
 export interface Product extends Omit<SyncedProduct, 'variants'> {
   syncedAt: Date | null;
   variants: Variant[];
+}
+
+export function coverOf(product: Product): string | null {
+  return product.images[0] ?? null;
+}
+
+export function imageOf(product: Product, variant: Variant): string | null {
+  const images = variant.tierIndex.map(
+    (position, tier) =>
+      product.options.find(
+        (option) => option.tier === tier && option.position === position,
+      )?.imageUrl ?? null,
+  );
+  return images.find((url) => url !== null) ?? null;
 }
 
 export function activeVariants(product: Product): Variant[] {

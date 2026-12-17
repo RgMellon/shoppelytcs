@@ -1,4 +1,4 @@
-import type { Product } from '../../domain/product';
+import { imageOf, type Product } from '../../domain/product';
 
 export interface ProductDto {
   itemId: string;
@@ -6,6 +6,7 @@ export interface ProductDto {
   status: string;
   hasModel: boolean;
   syncedAt: string | null;
+  images: string[];
   variants: ProductDto.Variant[];
 }
 
@@ -13,6 +14,7 @@ export namespace ProductDto {
   export interface Variant {
     modelId: string;
     name: string | null;
+    imageUrl: string | null;
     price: number | null;
     originalPrice: number | null;
     stockAvailable: number;
@@ -26,9 +28,11 @@ export namespace ProductDto {
       status: product.status,
       hasModel: product.hasModel,
       syncedAt: product.syncedAt?.toISOString() ?? null,
+      images: product.images,
       variants: product.variants.map((variant) => ({
         modelId: variant.modelId,
         name: variant.name,
+        imageUrl: imageOf(product, variant),
         price: variant.price,
         originalPrice: variant.originalPrice,
         stockAvailable: variant.stockAvailable,

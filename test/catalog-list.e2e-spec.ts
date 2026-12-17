@@ -52,6 +52,7 @@ describe('Catalog listing (e2e)', () => {
         itemId: '2',
         name: 'Alfa',
         status: 'NORMAL',
+        coverUrl: null,
         minPrice: 12,
         totalStock: 2,
       },

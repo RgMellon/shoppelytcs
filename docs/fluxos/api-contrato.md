@@ -277,6 +277,7 @@ Page<{
   itemId: string;
   name: string;
   status: string;          // "NORMAL" é ativo; qualquer outro valor é inativo
+  coverUrl: string | null; // capa; null se o produto não tem foto ou ainda não foi sincronizado de novo
   minPrice: number | null; // menor preço entre as variações ativas
   totalStock: number;
 }>
@@ -291,9 +292,11 @@ Page<{
   status: string;
   hasModel: boolean;       // false: produto sem variações, com uma só de modelId "0"
   syncedAt: string | null;
+  images: string[];        // galeria em ordem; a primeira é a capa
   variants: {              // só as ativas
     modelId: string;
     name: string | null;
+    imageUrl: string | null; // foto da opção da variação (ex.: a cor); null se não tem
     price: number | null;
     originalPrice: number | null;
     stockAvailable: number;
