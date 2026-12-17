@@ -234,7 +234,7 @@ Só as chamadas que falam com a Shopee dependem do token da loja.
 
 ```mermaid
 flowchart TD
-    A["POST /catalog/sync, /orders/sync, /marketing/sync<br/>ou GET /marketing/balance"] --> B{"há loja?"}
+    A["sync, saldo de ads, oferta relâmpago<br/>ou diagnóstico do anúncio"] --> B{"há loja?"}
     B -- "não" --> E1["403 shopee_not_connected"]
     B -- "sim" --> C{"marcada com token vencido,<br/>ou tokens ilegíveis?"}
     C -- "sim" --> E2["403 shopee_reconnect_required"]
@@ -243,7 +243,7 @@ flowchart TD
 
 | Rotas | Sem loja | Precisando reconectar |
 | --- | --- | --- |
-| syncs e saldo de ads | `403` | `403` |
+| syncs, saldo de ads, ofertas relâmpago (`/flash-sales`) e diagnóstico do anúncio | `403` | `403` |
 | leituras (catálogo, pedidos, ads, profitability) | `200` vazio; um item específico responde `404` | `200` com o que já foi gravado |
 | cadastro de custo | `404 product_not_found` | funciona |
 

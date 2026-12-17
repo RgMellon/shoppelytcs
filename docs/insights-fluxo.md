@@ -97,7 +97,7 @@ Datas inválidas vindas do front respondem 400 antes de qualquer chamada ao mode
 | `ads_performance` | ROAS = vendas diretas ÷ gasto. ROAS de equilíbrio = receita ÷ (receita − taxa − produção). Custo por pedido direto = gasto ÷ pedidos diretos |
 | `selling_prices` | vendas agrupadas por variação, preço e promoção |
 
-A taxa e o custo seguem [profitability-fluxo.md](profitability-fluxo.md).
+A taxa e o custo seguem [profitability-fluxo.md](fluxos/profitability-fluxo.md).
 
 ### Rateio do ads entre variações
 
@@ -194,4 +194,4 @@ chamada leva `store: false`.
 | Gemini | `src/modules/insights/infra/gemini/gemini.chat-model.ts` |
 | contas das quatro ferramentas | `src/modules/profitability/domain/product-figures.ts` |
 
-Decisões: [ADR-025](adrs/ADR-025-modulo-insights.md), [ADR-026](adrs/ADR-026-modelo-atras-de-porta.md) e [ADR-027](adrs/ADR-027-chat-por-nome-do-produto.md).
+Decisões: [ADR-031](adrs/ADR-031-modulo-insights.md), [ADR-026](adrs/ADR-026-modelo-atras-de-porta.md) e [ADR-027](adrs/ADR-027-chat-por-nome-do-produto.md).

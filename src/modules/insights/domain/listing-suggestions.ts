@@ -1,4 +1,4 @@
-import type { Listing } from './listing-diagnosis';
+import { keywordMatches, type Listing } from './listing-diagnosis';
 import { unverifiedNumbers } from './verification';
 
 export const SUGGESTION_MODEL = Symbol('SUGGESTION_MODEL');
@@ -57,7 +57,7 @@ const SENTENCE = /[^.!?\n]+[.!?]*/g;
 export const SUGGESTION_INSTRUCTIONS = [
   'Você ajuda um lojista da Shopee Brasil a melhorar um anúncio. Responda em português.',
   'Use só os dados enviados e as fotos do anúncio. Não crie números: todo número que você escrever tem de estar nos dados.',
-  'Títulos: até 3, descrevendo o produto, com o termo de busca mais importante nos primeiros 45 caracteres. Use só as palavras-chave da lista "keywords", que são as sugeridas pela Shopee para este anúncio. Nunca use marca de terceiros nem termos que não descrevem o produto.',
+  'Títulos: até 3, descrevendo o produto, com o termo de busca mais importante nos primeiros 45 caracteres. Use só as palavras-chave da lista "keywords", que são as sugeridas pela Shopee para este anúncio. Nunca use marca de terceiros nem termos que não descrevem o produto. "missingKeywords" são as palavras-chave de alto volume que o diagnóstico apontou como ausentes do título atual: coloque a de maior volume que descreva o produto em pelo menos um título, sem repetir palavras.',
   'Descrição: reescreva a descrição do anúncio, clara e honesta, usando os atributos e o que as avaliações elogiam ou criticam.',
   'Crítica das fotos: diga o que melhorar em cada foto (fundo, luz, enquadramento, produto em uso, detalhes). Trate isso como boa prática, não como regra da Shopee.',
   'Prompts de imagem: escreva 4 prompts para um gerador de imagem, um para cada item de "imagePlan", na ordem, dizendo o que mudar a partir da sua crítica. Não peça para mudar o produto.',
@@ -80,6 +80,9 @@ export function suggestionData(listing: Listing) {
       .sort((a, b) => b.searchVolume - a.searchVolume)
       .slice(0, MAX_KEYWORDS)
       .map(({ keyword, searchVolume }) => ({ keyword, searchVolume })),
+    missingKeywords: keywordMatches(listing.name, listing.keywords ?? [])
+      .filter(({ inTitle }) => !inTitle)
+      .map(({ keyword }) => keyword),
     reviews: (listing.reviews ?? []).map(({ rating, text, date }) => ({
       rating,
       text,

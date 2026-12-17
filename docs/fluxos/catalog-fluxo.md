@@ -22,6 +22,46 @@ sequenceDiagram
 3. Produtos e variações são gravados, o que saiu da Shopee é marcado como inativo (nada é apagado) e o resultado do sync fica registrado.
 4. Leituras e custos filtram pelo usuário e pela loja conectada.
 
+## Sincronização
+
+Só manual, por `POST /catalog/sync`: não há job. Responde quando termina.
+
+```mermaid
+flowchart TD
+    A["lista os itens NORMAL da loja"] --> B["para cada um: dados base e variações"]
+    B --> C{"leu e gravou?"}
+    C -->|"sim"| D["grava produto e variações"]
+    C -->|"não"| E["conta em productsFailed"]
+    E --> F{"5 falhas seguidas?"}
+    F -->|"sim"| G["para; nada é inativado"]
+    F -->|"não"| B
+    D --> B
+    B -->|"fim da lista"| H{"há produto gravado fora da lista?"}
+    H -->|"não"| Z["fecha o sync"]
+    H -->|"sim"| I["lista de novo, para confirmar"]
+    I -->|"falhou"| J["partial; nada é inativado"]
+    I -->|"ok"| K["inativa quem faltou nas duas listas"]
+    K --> Z
+```
+
+| Situação | Efeito |
+| --- | --- |
+| produto saiu da lista (apagado, ocultado, banido) | vira `INACTIVE`; o custo fica |
+| produto volta | é regravado como ativo |
+| variação não veio no produto lido | fica inativa; o custo fica |
+| produto sem variações | ganha uma variação `modelId` `0` |
+| produto com variações e alguma ilegível | o produto inteiro conta como falha e o gravado não muda |
+
+| `status` | Quando |
+| --- | --- |
+| `success` | sem erros |
+| `partial` | houve erro e algum produto foi salvo, ou a segunda lista falhou |
+| `failed` | houve erro e nada foi salvo |
+
+- `lastSyncedAt` só avança quando a lista inteira foi percorrida e o resultado não é `failed`.
+- Uma chamada que falha é repetida após 1 s e 3 s.
+- Um sync por usuário de cada vez: o segundo recebe `409 sync_already_running`.
+
 ## Custo da variação
 
 Serve para qualquer ramo. O lojista informa dois valores por variação: `unitCost`, quanto custa ter
