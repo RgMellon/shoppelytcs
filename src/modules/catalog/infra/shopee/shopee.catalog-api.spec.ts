@@ -98,7 +98,8 @@ describe('ShopeeCatalogApi', () => {
         { model_id: 13, price_info: priced.price_info },
       ],
     }));
-    await expect((await shop.open()).variants('100')).resolves.toEqual([
+    const { variants } = await (await shop.open()).variants('100');
+    expect(variants).toEqual([
       {
         modelId: '11',
         name: 'Preto',
@@ -106,10 +107,57 @@ describe('ShopeeCatalogApi', () => {
         originalPrice: 12,
         stockAvailable: 3,
         stockReserved: 2,
+        tierIndex: [],
       },
       null,
       null,
     ]);
+  });
+
+  it('reads the options with their photo and which ones each variant uses', async () => {
+    const shop = setup(() => ({
+      tier_variation: [
+        {
+          name: 'Cor',
+          option_list: [
+            { option: 'Azul', image: { image_url: 'https://img/azul' } },
+            { option: 'Preto' },
+          ],
+        },
+        { name: 'Tamanho', option_list: [{ option: 'P' }] },
+      ],
+      model: [
+        { model_id: 11, model_name: 'Azul,P', tier_index: [0, 0], ...priced },
+      ],
+    }));
+    const listed = await (await shop.open()).variants('100');
+    expect(listed.options).toEqual([
+      { tier: 0, position: 0, name: 'Azul', imageUrl: 'https://img/azul' },
+      { tier: 0, position: 1, name: 'Preto', imageUrl: null },
+      { tier: 1, position: 0, name: 'P', imageUrl: null },
+    ]);
+    expect(listed.variants[0]).toMatchObject({ tierIndex: [0, 0] });
+  });
+
+  it('reads the product photos, and none when the item has none', async () => {
+    const shop = setup(() => ({
+      item_list: [
+        {
+          item_id: 1,
+          item_name: 'A',
+          item_status: 'NORMAL',
+          has_model: true,
+          image: { image_url_list: ['https://img/1', 'https://img/2'] },
+        },
+        { item_id: 2, item_name: 'B', item_status: 'NORMAL', has_model: true },
+      ],
+    }));
+    const details = await (await shop.open()).details(['1', '2']);
+    expect(details.get('1')!.images).toEqual([
+      'https://img/1',
+      'https://img/2',
+    ]);
+    expect(details.get('2')!.images).toEqual([]);
   });
 
   it('reads details, with the product price and stock as a fallback', async () => {
@@ -140,7 +188,10 @@ describe('ShopeeCatalogApi', () => {
       if (++tries < 3) throw new ShopeeRequestFailedError('error_server');
       return { model: [] };
     });
-    await expect((await shop.open()).variants('1')).resolves.toEqual([]);
+    await expect((await shop.open()).variants('1')).resolves.toEqual({
+      variants: [],
+      options: [],
+    });
     expect(shop.pauses).toEqual([1_000, 3_000]);
   });
 

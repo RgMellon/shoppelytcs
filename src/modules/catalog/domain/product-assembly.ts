@@ -1,13 +1,9 @@
-import type { ProductDetail } from './catalog.source';
-import {
-  DEFAULT_MODEL_ID,
-  type SyncedProduct,
-  type SyncedVariant,
-} from './product';
+import type { ListedVariants, ProductDetail } from './catalog.source';
+import { DEFAULT_MODEL_ID, type SyncedProduct } from './product';
 
 export function assembleProduct(
   detail: ProductDetail,
-  variants: (SyncedVariant | null)[],
+  { variants, options }: ListedVariants,
 ): SyncedProduct | null {
   const { ownVariant, ...product } = detail;
   if (!detail.hasModel) {
@@ -15,11 +11,12 @@ export function assembleProduct(
     return (
       only && {
         ...product,
+        options: [],
         variants: [{ ...only, modelId: DEFAULT_MODEL_ID }],
       }
     );
   }
   const complete = variants.filter((variant) => variant !== null);
   if (!variants.length || complete.length !== variants.length) return null;
-  return { ...product, variants: complete };
+  return { ...product, options, variants: complete };
 }

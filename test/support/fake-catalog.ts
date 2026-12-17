@@ -5,12 +5,15 @@ export interface FakeModel {
   name?: string;
   price: number;
   stock: number;
+  tierIndex?: number[];
 }
 
 export interface FakeProduct {
   id: number;
   name: string;
   hasModel?: boolean;
+  images?: string[];
+  colors?: { name: string; image?: string }[];
   models: FakeModel[];
 }
 
@@ -53,6 +56,9 @@ export class FakeCatalog {
             item_name: product.name,
             item_status: 'NORMAL',
             has_model: product.hasModel ?? true,
+            ...(product.images && {
+              image: { image_url_list: product.images },
+            }),
           })),
       });
     }
@@ -60,9 +66,19 @@ export class FakeCatalog {
       (candidate) => candidate.id === Number(call.query.item_id),
     );
     return respond({
+      tier_variation: product?.colors && [
+        {
+          name: 'Cor',
+          option_list: product.colors.map((color) => ({
+            option: color.name,
+            ...(color.image && { image: { image_url: color.image } }),
+          })),
+        },
+      ],
       model: (product?.models ?? []).map((model) => ({
         model_id: model.id,
         model_name: model.name ?? '',
+        tier_index: model.tierIndex,
         ...priceAndStock(model.price, model.stock),
       })),
     });

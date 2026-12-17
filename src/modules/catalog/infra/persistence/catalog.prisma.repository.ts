@@ -1,8 +1,11 @@
 import type {
   CatalogSyncState as StateRow,
   ProductCost as CostRow,
+  ProductImage as ImageRow,
+  ProductOption as OptionRow,
   Product as ProductRow,
   ProductVariant as VariantRow,
+  ProductVariantOption as LinkRow,
 } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import { wordsOf } from '../../../../common/text';
@@ -27,6 +30,20 @@ const WITH_VARIANTS = {
   variants: { orderBy: { modelId: 'asc' }, include: { cost: true } },
 } satisfies Prisma.ProductInclude;
 
+const WITH_PHOTOS = {
+  images: { orderBy: { position: 'asc' } },
+  options: true,
+  variants: {
+    orderBy: { modelId: 'asc' },
+    include: { cost: true, options: { include: { option: true } } },
+  },
+} satisfies Prisma.ProductInclude;
+
+const WITH_COVER = {
+  ...WITH_VARIANTS,
+  images: { orderBy: { position: 'asc' }, take: 1 },
+} satisfies Prisma.ProductInclude;
+
 export class CatalogPrismaRepository implements CatalogRepository {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -49,14 +66,38 @@ export class CatalogPrismaRepository implements CatalogRepository {
         create: { userId, itemId, ...data },
         update: data,
       });
-      for (const variant of product.variants) {
+      await tx.productImage.deleteMany({ where: { productId } });
+      await tx.productImage.createMany({
+        data: product.images.map((url, position) => ({
+          productId,
+          position,
+          url,
+        })),
+      });
+      await tx.productVariantOption.deleteMany({
+        where: { variant: { productId } },
+      });
+      await tx.productOption.deleteMany({ where: { productId } });
+      const optionIds = new Map<string, string>();
+      for (const option of product.options) {
+        const { id } = await tx.productOption.create({
+          data: { productId, ...option },
+        });
+        optionIds.set(`${option.tier}:${option.position}`, id);
+      }
+      for (const { tierIndex, ...variant } of product.variants) {
         const modelId = BigInt(variant.modelId);
         const values = { ...variant, modelId, isActive: true, syncedAt };
-        await tx.productVariant.upsert({
+        const { id: variantId } = await tx.productVariant.upsert({
           where: { productId_modelId: { productId, modelId } },
           create: { productId, ...values },
           update: values,
         });
+        const links = tierIndex.flatMap((position, tier) => {
+          const optionId = optionIds.get(`${tier}:${position}`);
+          return optionId ? [{ variantId, optionId }] : [];
+        });
+        await tx.productVariantOption.createMany({ data: links });
       }
       await tx.productVariant.updateMany({
         where: {
@@ -71,7 +112,7 @@ export class CatalogPrismaRepository implements CatalogRepository {
   async findProduct({ userId, shopId }: CatalogOwner, itemId: string) {
     const row = await this.prisma.product.findFirst({
       where: { userId, shopId, itemId: BigInt(itemId) },
-      include: WITH_VARIANTS,
+      include: WITH_PHOTOS,
     });
     return row && toProduct(row);
   }
@@ -131,7 +172,7 @@ export class CatalogPrismaRepository implements CatalogRepository {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.product.findMany({
         where,
-        include: WITH_VARIANTS,
+        include: WITH_COVER,
         orderBy: [{ name: 'asc' }, { itemId: 'asc' }],
         skip,
         take,
@@ -234,15 +275,31 @@ function toRun(row: StateRow): SyncRun {
   };
 }
 
-type VariantWithCost = VariantRow & { cost: CostRow | null };
+type VariantWithCost = VariantRow & {
+  cost: CostRow | null;
+  options?: (LinkRow & { option: OptionRow })[];
+};
 
-function toProduct(row: ProductRow & { variants: VariantWithCost[] }): Product {
+function toProduct(
+  row: ProductRow & {
+    variants: VariantWithCost[];
+    images?: ImageRow[];
+    options?: OptionRow[];
+  },
+): Product {
   return {
     itemId: row.itemId.toString(),
     name: row.name,
     status: row.status ?? '',
     hasModel: row.hasModel,
     syncedAt: row.syncedAt,
+    images: (row.images ?? []).map((image) => image.url),
+    options: (row.options ?? []).map(({ tier, position, name, imageUrl }) => ({
+      tier,
+      position,
+      name,
+      imageUrl,
+    })),
     variants: row.variants.map(toVariant),
   };
 }
@@ -255,9 +312,16 @@ function toVariant(row: VariantWithCost): Variant {
     originalPrice: row.originalPrice?.toNumber() ?? null,
     stockAvailable: row.stockAvailable,
     stockReserved: row.stockReserved,
+    tierIndex: tierIndexOf(row.options ?? []),
     isActive: row.isActive,
     cost: row.cost && toCost(row.cost),
   };
+}
+
+function tierIndexOf(links: { option: OptionRow }[]): number[] {
+  const tierIndex: number[] = [];
+  for (const { option } of links) tierIndex[option.tier] = option.position;
+  return tierIndex;
 }
 
 function toCost(row: CostRow): ProductCost {

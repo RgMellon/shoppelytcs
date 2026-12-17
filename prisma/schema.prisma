@@ -54,6 +54,8 @@ model Product {
   createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   variants  ProductVariant[]
+  images    ProductImage[]
+  options   ProductOption[]
 
   @@unique([userId, itemId])
   @@index([userId], map: "idx_products_user")
@@ -61,24 +63,61 @@ model Product {
 }
 
 model ProductVariant {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  productId      String       @map("product_id") @db.Uuid
-  product        Product      @relation(fields: [productId], references: [id])
-  modelId        BigInt       @map("model_id")
-  name           String?      @db.VarChar(255)
-  price          Decimal?     @db.Decimal(10, 2)
-  originalPrice  Decimal?     @map("original_price") @db.Decimal(10, 2)
-  stockAvailable Int          @default(0) @map("stock_available")
-  stockReserved  Int          @default(0) @map("stock_reserved")
-  isActive       Boolean      @default(true) @map("is_active")
-  syncedAt       DateTime?    @map("synced_at") @db.Timestamptz
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId      String                 @map("product_id") @db.Uuid
+  product        Product                @relation(fields: [productId], references: [id])
+  modelId        BigInt                 @map("model_id")
+  name           String?                @db.VarChar(255)
+  price          Decimal?               @db.Decimal(10, 2)
+  originalPrice  Decimal?               @map("original_price") @db.Decimal(10, 2)
+  stockAvailable Int                    @default(0) @map("stock_available")
+  stockReserved  Int                    @default(0) @map("stock_reserved")
+  isActive       Boolean                @default(true) @map("is_active")
+  syncedAt       DateTime?              @map("synced_at") @db.Timestamptz
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   cost           ProductCost?
+  options        ProductVariantOption[]
 
   @@unique([productId, modelId])
   @@index([productId], map: "idx_product_variants_product")
   @@map("product_variants")
+}
+
+model ProductImage {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  position  Int
+  url       String
+
+  @@unique([productId, position])
+  @@map("product_images")
+}
+
+model ProductOption {
+  id        String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId String                 @map("product_id") @db.Uuid
+  product   Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tier      Int
+  position  Int
+  name      String
+  imageUrl  String?                @map("image_url")
+  variants  ProductVariantOption[]
+
+  @@unique([productId, tier, position])
+  @@map("product_options")
+}
+
+model ProductVariantOption {
+  variantId String         @map("variant_id") @db.Uuid
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  optionId  String         @map("option_id") @db.Uuid
+  option    ProductOption  @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@id([variantId, optionId])
+  @@index([optionId], map: "idx_product_variant_options_option")
+  @@map("product_variant_options")
 }
 
 model ProductCost {

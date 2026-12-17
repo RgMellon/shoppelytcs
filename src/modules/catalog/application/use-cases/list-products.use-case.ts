@@ -7,7 +7,7 @@ import type {
   CatalogRepository,
   StatusFilter,
 } from '../../domain/catalog.repository';
-import { minPrice, totalStock } from '../../domain/product';
+import { coverOf, minPrice, totalStock } from '../../domain/product';
 import type { CatalogAccess } from '../catalog-access';
 
 export interface ListProductsInput extends PageRequest {
@@ -19,6 +19,7 @@ export interface ProductOverview {
   itemId: string;
   name: string;
   status: string;
+  coverUrl: string | null;
   minPrice: number | null;
   totalStock: number;
 }
@@ -45,6 +46,7 @@ export class ListProductsUseCase {
       itemId: product.itemId,
       name: product.name,
       status: product.status,
+      coverUrl: coverOf(product),
       minPrice: minPrice(product),
       totalStock: totalStock(product),
     }));

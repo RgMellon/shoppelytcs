@@ -9,9 +9,11 @@ import { FakeShopee } from './support/fake-shopee';
 const vase = {
   id: 100,
   name: 'Vaso',
+  images: ['https://img/vaso-1', 'https://img/vaso-2'],
+  colors: [{ name: 'Preto', image: 'https://img/preto' }, { name: 'Branco' }],
   models: [
-    { id: 11, name: 'Preto', price: 29.9, stock: 4 },
-    { id: 12, name: 'Branco', price: 31.5, stock: 0 },
+    { id: 11, name: 'Preto', price: 29.9, stock: 4, tierIndex: [0] },
+    { id: 12, name: 'Branco', price: 31.5, stock: 0, tierIndex: [1] },
   ],
 };
 const hook = {
@@ -90,10 +92,12 @@ describe('Catalog sync (e2e)', () => {
       status: 'NORMAL',
       hasModel: true,
       syncedAt: expect.any(String) as string,
+      images: ['https://img/vaso-1', 'https://img/vaso-2'],
       variants: [
         {
           modelId: '11',
           name: 'Preto',
+          imageUrl: 'https://img/preto',
           price: 29.9,
           originalPrice: 39.9,
           stockAvailable: 4,
@@ -102,6 +106,7 @@ describe('Catalog sync (e2e)', () => {
         {
           modelId: '12',
           name: 'Branco',
+          imageUrl: null,
           price: 31.5,
           originalPrice: 41.5,
           stockAvailable: 0,
@@ -110,7 +115,8 @@ describe('Catalog sync (e2e)', () => {
       ],
     });
     const single = (await get(bearer, '/catalog/products/200').expect(200))
-      .body as { variants: object[] };
+      .body as { images: string[]; variants: object[] };
+    expect(single).toMatchObject({ images: [] });
     expect(single.variants).toMatchObject([
       { modelId: '0', name: null, price: 9.9, stockAvailable: 7 },
     ]);
@@ -123,6 +129,19 @@ describe('Catalog sync (e2e)', () => {
         '/api/v2/product/get_item_base_info',
         '/api/v2/product/get_model_list',
       ]),
+    );
+  });
+
+  it('lists only the cover of each product', async () => {
+    const { bearer } = await connected();
+    await sync(bearer).expect(200);
+    const { items } = (await get(bearer, '/catalog/products').expect(200))
+      .body as { items: { itemId: string; coverUrl: string | null }[] };
+    expect(items.map(({ itemId, coverUrl }) => ({ itemId, coverUrl }))).toEqual(
+      [
+        { itemId: '200', coverUrl: null },
+        { itemId: '100', coverUrl: 'https://img/vaso-1' },
+      ],
     );
   });
 

@@ -133,6 +133,7 @@ export class FakeCatalogSource implements CatalogSource {
       originalPrice: 12,
       stockAvailable: 1,
       stockReserved: 0,
+      tierIndex: [],
     };
   }
 
@@ -144,6 +145,7 @@ export class FakeCatalogSource implements CatalogSource {
           name: `Produto ${itemId}`,
           status: 'NORMAL',
           hasModel: true,
+          images: [],
           ownVariant: null,
         },
         variants: [this.variant('1')],
@@ -172,7 +174,7 @@ export class FakeCatalogSource implements CatalogSource {
         if (this.failingVariants.has(itemId)) {
           throw new ShopeeRequestFailedError('error_server');
         }
-        return this.products.get(itemId)!.variants;
+        return { variants: this.products.get(itemId)!.variants, options: [] };
       },
     });
   }

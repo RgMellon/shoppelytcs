@@ -62,6 +62,43 @@ flowchart TD
 - Uma chamada que falha é repetida após 1 s e 3 s.
 - Um sync por usuário de cada vez: o segundo recebe `409 sync_already_running`.
 
+## Fotos
+
+A galeria do anúncio vem em `get_item_base_info`; as opções de cada variação (com a foto da opção) e
+o `tier_index` de cada modelo vêm em `get_model_list`. Nenhuma chamada a mais.
+
+```mermaid
+erDiagram
+    products ||--o{ product_images : "galeria"
+    products ||--o{ product_options : "opções"
+    products ||--o{ product_variants : "variações"
+    product_variants ||--o{ product_variant_options : ""
+    product_options ||--o{ product_variant_options : ""
+    product_images {
+        int position "0 é a capa"
+        text url
+    }
+    product_options {
+        int tier "0 = primeiro tier, 1 = segundo"
+        int position
+        text name
+        text image_url "pode ser nulo"
+    }
+```
+
+| Onde aparece | Foto |
+| --- | --- |
+| `GET /catalog/products` | `coverUrl`: a `position = 0` da galeria, ou `null` |
+| `GET /catalog/products/:itemId` | `images`: a galeria inteira, em ordem |
+| variação do detalhe | `imageUrl`: a foto da primeira opção da variação que tem foto, ou `null` |
+
+- A foto é da opção: Azul-P e Azul-M mostram a mesma foto do Azul.
+- A cada sync as três tabelas do produto são regravadas na mesma transação. Foto ilegível vira lista
+  vazia e não falha o produto.
+- Produto sem variações não tem opções; as variações dele mostram `imageUrl: null`.
+- Produto já sincronizado só ganha fotos no próximo sync. Motivos no
+  [ADR-032](../adrs/ADR-032-fotos-do-catalogo.md).
+
 ## Custo da variação
 
 Serve para qualquer ramo. O lojista informa dois valores por variação: `unitCost`, quanto custa ter

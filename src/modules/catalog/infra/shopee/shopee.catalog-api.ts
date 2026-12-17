@@ -20,6 +20,7 @@ import type {
 import {
   ACTIVE_STATUS,
   DEFAULT_MODEL_ID,
+  type ProductOption,
   type SyncedVariant,
 } from '../../domain/product';
 
@@ -83,15 +84,17 @@ export class ShopeeCatalogApi implements CatalogSource {
     const response = await this.get(session, 'get_model_list', {
       item_id: itemId,
     });
-    return records(response.model).map((model) =>
+    const variants = records(response.model).map((model) =>
       attempt(() =>
         toVariant(
           String(integer(model.model_id)),
           optionalText(model.model_name),
           model,
+          tierIndexOf(model),
         ),
       ),
     );
+    return { variants, options: toOptions(response.tier_variation) };
   }
 
   private get(
@@ -116,6 +119,7 @@ function toDetail(itemId: string, item: Payload): ProductDetail {
     name: text(item.item_name),
     status: text(item.item_status),
     hasModel: flag(item.has_model),
+    images: imageUrls(item.image),
     ownVariant: attempt(() => toVariant(DEFAULT_MODEL_ID, null, item)),
   };
 }
@@ -124,6 +128,7 @@ function toVariant(
   modelId: string,
   name: string | null,
   source: Payload,
+  tierIndex: number[] = [],
 ): SyncedVariant {
   const price = records(source.price_info)[0] ?? malformed();
   const stock = record(record(source.stock_info_v2).summary_info);
@@ -134,7 +139,42 @@ function toVariant(
     originalPrice: optionalNumber(price.original_price),
     stockAvailable: integer(stock.total_available_stock),
     stockReserved: optionalNumber(stock.total_reserved_stock) ?? 0,
+    tierIndex,
   };
+}
+
+function imageUrls(image: unknown): string[] {
+  const urls =
+    image && typeof image === 'object'
+      ? (image as Payload).image_url_list
+      : null;
+  return Array.isArray(urls)
+    ? urls.flatMap((url) => optionalText(url) ?? [])
+    : [];
+}
+
+function tierIndexOf(model: Payload): number[] {
+  const index = model.tier_index;
+  return Array.isArray(index)
+    ? (index as unknown[]).filter((value): value is number =>
+        Number.isInteger(value),
+      )
+    : [];
+}
+
+function toOptions(tiers: unknown): ProductOption[] {
+  if (!Array.isArray(tiers)) return [];
+  return tiers.flatMap((tier, tierPosition) => {
+    const options = (tier as Payload | null)?.option_list;
+    if (!Array.isArray(options)) return [];
+    return options.flatMap((option: Payload | null, position) => {
+      const name = optionalText(option?.option);
+      if (!name) return [];
+      const image = option!.image as Payload | undefined;
+      const imageUrl = optionalText(image?.image_url);
+      return [{ tier: tierPosition, position, name, imageUrl }];
+    });
+  });
 }
 
 function attempt<T>(read: () => T): T | null {
