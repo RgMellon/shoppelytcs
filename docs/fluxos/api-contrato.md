@@ -3,7 +3,8 @@
 Todas as rotas, com requisição, resposta e erros. Login e conexão com a loja, passo a passo, em
 [auth-fluxo.md](auth-fluxo.md). O significado das contas está em
 [orders-fluxo.md](orders-fluxo.md), [ads-fluxo.md](ads-fluxo.md) e
-[profitability-fluxo.md](profitability-fluxo.md).
+[profitability-fluxo.md](profitability-fluxo.md). Perguntas e diagnóstico em
+[insights-fluxo.md](../insights-fluxo.md) e [diagnostico-do-anuncio.md](../diagnostico-do-anuncio.md).
 
 ## Índice
 
@@ -18,6 +19,7 @@ Todas as rotas, com requisição, resposta e erros. Login e conexão com a loja,
 9. [Ads](#ads)
 10. [Profitability](#profitability)
 11. [Flash sales](#flash-sales)
+12. [Insights](#insights)
 
 ## Convenções
 
@@ -92,6 +94,10 @@ flowchart TD
 | `order_not_found` | 404 | pedido inexistente |
 | `invalid_date_range` | 400 | `from` depois de `to` |
 | `campaign_not_found` | 404 | campanha inexistente |
+| `invalid_period` | 400 | datas da pergunta inválidas |
+| `unverified_answer` | 502 | os números da resposta não conferiram |
+| `model_unavailable` | 502 | o modelo de IA não respondeu |
+| `model_not_configured` | 503 | a IA não está configurada na API |
 
 ## Ordem de uso
 
@@ -166,6 +172,13 @@ As rotas de anúncios usam `/marketing`: bloqueadores de anúncios barram URLs c
 | `GET /profitability/products/:itemId` | sim | não | |
 | `GET /profitability/alerts` | sim | não | |
 | `GET /profitability/report` | sim | não | |
+| `GET /flash-sales/current` | sim | sim | |
+| `PUT /flash-sales/automation` | sim | sim | |
+| `POST /flash-sales/repeat` | sim | sim | |
+| `POST /insights/questions` | sim | não | 10/min por conta, somando as quatro de insights |
+| `POST /insights/products/:itemId/questions` | sim | não | idem |
+| `GET /insights/products/:itemId/diagnosis` | sim | sim | idem |
+| `POST /insights/products/:itemId/diagnosis/suggestions` | sim | sim | idem |
 
 "Loja: não" quer dizer que a rota responde sem loja: listas vêm vazias e um item específico responde
 404.
@@ -728,3 +741,93 @@ Corpo e resposta: `{ "enabled": boolean }`. Erros: `400`, `403`.
 Sem corpo. Cria a oferta de amanhã e responde `200` com `FlashSaleRun`; decida pelo `status`, não
 pelo `200`. **Escreve na loja real.** Erros: `403`, `409` `sync_already_running` ou
 `shopee_shop_changed`, `502`.
+
+## Insights
+
+Perguntas sobre um produto e diagnóstico do anúncio. As quatro rotas somam **10 chamadas por minuto**
+por conta, juntas, e nenhuma grava nada. Os corpos, os exemplos e os textos de tela estão em
+[front-chat-contrato.md](../front-chat-contrato.md) (perguntas) e
+[diagnostico-do-anuncio.md](../diagnostico-do-anuncio.md) (diagnóstico e sugestões).
+
+### Perguntas
+
+| Rota | Corpo |
+| --- | --- |
+| `POST /insights/products/:itemId/questions` | `Question` |
+| `POST /insights/questions` | `Question & { itemId?: string }`; sem `itemId`, a API acha o produto pelo nome escrito na pergunta |
+
+```ts
+interface Question {
+  question: string;                                  // até 500
+  history?: { question: string; answer: string }[];  // até 10; question até 500, answer até 4000
+  from?: string;                                     // AAAA-MM-DD; vão os dois ou nenhum
+  to?: string;                                       // até ontem, no máximo 90 dias
+}
+
+type Reply =
+  | {
+      type: "answer";
+      answer: string;
+      product: { itemId: string; name: string };
+      periods: { from: string; to: string }[];
+      complete: boolean;
+      catalogSyncedAt: string | null;
+      figures: {
+        tool: "sales_and_profit" | "unit_margin" | "ads_performance" | "selling_prices";
+        product: { itemId: string; name: string };
+        from: string | null;
+        to: string | null;
+        data: object; // números já formatados como texto; formato por tool no front-chat-contrato
+      }[];
+    }
+  | {
+      type: "choose_product"; // só em POST /insights/questions
+      reason: "ambiguous" | "not_found" | "unspecified";
+      answer: string;
+      candidates: { itemId: string; name: string }[];
+      total: number;
+    };
+```
+
+Resposta `200`. Erros: `400` validação ou `invalid_period`, `404 product_not_found`, `429`,
+`502 unverified_answer` ou `model_unavailable`, `503 model_not_configured`.
+
+### `GET /insights/products/:itemId/diagnosis`
+
+```ts
+{
+  itemId: string;
+  name: string;
+  checkedAt: string;
+  signals: {
+    pillar: "block" | "listing" | "market" | "shop";
+    code: string;
+    status: "problem" | "attention" | "not_enough_data" | "ok"; // a lista vem nesta ordem
+    source: "shopee" | "reference";
+    value: unknown;     // depende do code
+    reference: unknown; // depende do code
+  }[];
+  keywords: { keyword: string; searchVolume: number; inTitle: boolean; inFirst45: boolean }[];
+  reviews: { rating: number; text: string; date: string }[];
+}
+```
+
+Lê a Shopee a cada chamada. Os `code` e o `value` de cada um estão na tabela de sinais do
+[diagnostico-do-anuncio.md](../diagnostico-do-anuncio.md#sinais). Erros: `400`, `403`, `404 product_not_found`,
+`409`, `429`, `502 shopee_request_failed`.
+
+### `POST /insights/products/:itemId/diagnosis/suggestions`
+
+Sem corpo. Sugestões de IA, só quando o lojista pedir; a chamada ao modelo leva cerca de 15 s.
+
+```ts
+{
+  titles: string[];       // podem vir menos de 3
+  description: string;
+  photoCritique: string;
+  imagePrompts: { photo: "cover" | "existing" | "new"; imageUrl: string | null; prompt: string }[];
+  unverified: string[];   // números do texto que não estão nos dados do anúncio
+}
+```
+
+Resposta `200`. Erros: os do diagnóstico, mais `502 model_unavailable` e `503 model_not_configured`.

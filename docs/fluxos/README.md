@@ -20,6 +20,7 @@ flowchart LR
     C --> D["4. Ads"]
     D --> E["5. Profitability"]
     E --> F["6. Ofertas relâmpago"]
+    F --> G["7. Insights"]
 ```
 
 | Módulo | Ler | Entregar | Pronto quando |
@@ -30,6 +31,7 @@ flowchart LR
 | 4. Ads | [ads-fluxo.md](ads-fluxo.md); no contrato: Ads | sync, histórico, resumo, campanhas, desempenho por dia, saldo e alertas | lista vazia de alertas só aparece como "tudo bem" com `complete` e `balanceChecked` verdadeiros |
 | 5. Profitability | [profitability-fluxo.md](profitability-fluxo.md); no contrato: Profitability | resumo da loja, produtos por estado, detalhe por variação, alertas, exportar o relatório | `null` aparece como traço, nunca como zero |
 | 6. Ofertas relâmpago | [flash-sale-fluxo.md](flash-sale-fluxo.md); no contrato: Flash sales; [tela](../front-ofertas-relampago.md) | tela com explicação, interruptor, oferta de hoje e botão de repetir | ligar e desligar persiste e cada `status` tem sua mensagem |
+| 7. Insights | [chat](../front-chat-contrato.md), [diagnóstico](../diagnostico-do-anuncio.md); no contrato: Insights | chat sobre o produto, chat da home com escolha do produto, diagnóstico do anúncio e sugestões da IA | cada erro tem sua mensagem e nada é reenviado sozinho |
 
 ## Regras para quem implementa
 

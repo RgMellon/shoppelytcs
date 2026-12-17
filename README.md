@@ -1,25 +1,21 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# shopeelytics
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API que lê os dados de uma loja da Shopee (catálogo, pedidos e ads) e mostra o lucro real por produto.
+NestJS 11, TypeScript, Node 22 e PostgreSQL com Prisma.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+| Área | O que faz | Como funciona |
+| --- | --- | --- |
+| Conta e loja | cadastro, login e conexão com a Shopee | [auth-fluxo.md](docs/fluxos/auth-fluxo.md) |
+| Catálogo | produtos, variações, estoque e custo por variação | [catalog-fluxo.md](docs/fluxos/catalog-fluxo.md) |
+| Pedidos | vendas, com job diário | [orders-fluxo.md](docs/fluxos/orders-fluxo.md) |
+| Ads | campanhas, desempenho, saldo e alertas | [ads-fluxo.md](docs/fluxos/ads-fluxo.md) |
+| Lucro | taxa, custo e ads por produto, com diagnósticos | [profitability-fluxo.md](docs/fluxos/profitability-fluxo.md) |
+| Ofertas relâmpago | repete a oferta para o dia seguinte | [flash-sale-fluxo.md](docs/fluxos/flash-sale-fluxo.md) |
+| Perguntas sobre um produto | chat sobre vendas, ads, lucro e preços | [insights-fluxo.md](docs/insights-fluxo.md) |
+| Diagnóstico do anúncio | sinais do anúncio e sugestões da IA | [diagnostico-do-anuncio.md](docs/diagnostico-do-anuncio.md) |
+
+Rotas, tipos e erros: [contrato da API](docs/fluxos/api-contrato.md). Decisões técnicas:
+[docs/adrs/](docs/adrs/).
 
 ## Como iniciar o projeto
 
@@ -52,7 +48,7 @@ yarn prisma:generate
 yarn start:dev
 ```
 
-A API não sobe sem as variáveis do `.env.example`. Toda rota exige `Authorization: Bearer <token>`, menos `POST /auth/register` e `POST /auth/login`.
+A API não sobe sem os segredos e as variáveis da Shopee do `.env.example`; `CORS_ORIGINS`, `TRUST_PROXY`, `GEMINI_API_KEY` e `GEMINI_MODEL` são opcionais. Toda rota exige `Authorization: Bearer <token>`, menos `POST /auth/register` e `POST /auth/login`.
 
 A API responde em `http://localhost:3000`. Para usar outra porta, defina `PORT` no terminal: `PORT=3001 yarn start:dev`.
 
@@ -75,25 +71,16 @@ Com o front, o fluxo está em [auth-fluxo.md](docs/fluxos/auth-fluxo.md). Sem el
 
 Depois disso, `GET /auth/shopee/status` mostra a conexão e o token é renovado sozinho. `POST /auth/shopee/refresh` força a renovação.
 
-### Catálogo
+### Primeiros dados
 
-Com a loja conectada:
+Com a loja conectada, nesta ordem: `POST /catalog/sync`, o custo de cada variação
+(`PUT /catalog/products/:itemId/variants/:modelId/cost`, com `unitCost`, `packagingCost` e `notes`),
+`POST /orders/sync` com `{"days": 90}` e `POST /marketing/sync` com `{"days": 91}`.
 
-| Rota | O que faz |
-| --- | --- |
-| `POST /catalog/sync` | Importa produtos e variações; responde o resumo quando termina (pode levar minutos) |
-| `GET /catalog/sync/status` | Última sincronização completa, resultado do último disparo e totais |
-| `GET /catalog/products?status=active\|inactive&page=&pageSize=` | Lista com preço mínimo e estoque total |
-| `GET /catalog/products/:itemId` | Variações com preço e estoque |
-| `GET /catalog/products/missing-costs` | Produtos com variação sem custo completo |
-| `GET /catalog/products/:itemId/costs` | Custos de todas as variações |
-| `GET` e `PUT /catalog/products/:itemId/variants/:modelId/cost` | Lê e grava o custo; o `PUT` substitui o custo inteiro. Produto sem variação usa `modelId` 0 |
+### IA
 
-Campos do custo: `filamentGrams` e `filamentPricePerKg` (enviados juntos), `energyCost`, `packagingCost`, `failureReserve` (reais) e `notes`. A resposta traz `filamentCost`, calculado. A taxa da Shopee não é cadastrada: o lucro a calcula pela [tabela de faixas](docs/profitability-fluxo.md#taxa-da-shopee).
-
-### Perguntar sobre um produto
-
-`POST /insights/products/{itemId}/questions` (produto na URL) e `POST /insights/questions` (produto pelo nome) respondem em texto sobre vendas, ads, lucro, sobra por venda e preços. Precisa de `GEMINI_API_KEY` no `.env` (opcional: sem ela só essa rota responde 503). Regras e diagramas em [docs/insights-fluxo.md](docs/insights-fluxo.md); contrato para o front em [docs/front-chat-contrato.md](docs/front-chat-contrato.md).
+As perguntas sobre um produto e as sugestões do diagnóstico usam o Gemini e precisam de
+`GEMINI_API_KEY`; sem ela, essas rotas respondem 503 e o resto funciona.
 
 ### Banco de dados
 
@@ -118,42 +105,7 @@ O PostgreSQL local usa a porta `5435` no host. Usuário, senha e banco são `sho
 | `yarn test:e2e` | Testes end-to-end (exigem o banco no ar; usam o banco `shopeelytics_test` e uma Shopee falsa na porta 4599) |
 | `yarn test:cov` | Cobertura de testes |
 
-## Deployment
+## Deploy
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ yarn install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+O merge na `main` publica em produção e roda `prisma migrate deploy`
+([ADR-029](docs/adrs/ADR-029-custo-unitario.md)).

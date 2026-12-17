@@ -7,7 +7,8 @@ A rentabilidade cruza catálogo, pedidos e ads, e nenhum deles é dono do result
 
 ## Decisão
 `src/modules/profitability` calcula tudo a cada requisição e não grava nada;
-`profitability_snapshots` segue sem uso. Rejeitado: calcular dentro de `catalog`, que passaria a
+`profitability_snapshots` ficou sem uso e foi apagada depois
+([ADR-029](ADR-029-custo-unitario.md)). Rejeitado: calcular dentro de `catalog`, que passaria a
 conhecer três domínios.
 
 ## Consequências

@@ -3,11 +3,11 @@
 - **Status:** Aceito
 
 ## Contexto
-A ADR-025 prende a conversa a um `itemId` na URL, e o front precisa conhecê-lo. Um chat na home tem de
+A ADR-031 prende a conversa a um `itemId` na URL, e o front precisa conhecê-lo. Um chat na home tem de
 aceitar "como está a saboneteira xpto?" sem o front saber qual produto é.
 
 ## Decisão
-Rota nova `POST /insights/questions`, com `itemId` opcional no corpo. A rota da ADR-025 continua como
+Rota nova `POST /insights/questions`, com `itemId` opcional no corpo. A rota da ADR-031 continua como
 está, com o produto fixo. Sem `itemId`, o modelo ganha a ferramenta `find_product(name)`: a busca por
 nome roda em `insights/domain`, sobre os produtos ativos do usuário, que chegam por uma porta
 (`ProductCatalog`) com adaptador sobre `ReadCatalogUseCase` (ADR-023). O modelo informa só texto, nunca o
