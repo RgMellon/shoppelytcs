@@ -705,7 +705,7 @@ interface Simulation {
   marginPct: number | null;
   sellsAtLoss: boolean;            // lucro por venda <= 0
   breakEvenRoas: number | null;    // null se sellsAtLoss
-  minPrice: number | null;         // menor preço com margem >= targetMarginPct, em qualquer faixa de taxa
+  minPrice: number | null;         // menor preço com lucro > 0 e margem >= targetMarginPct, em qualquer faixa de taxa
   targetMarginPct: number;
   targetRoas: number | null;       // null se a margem antes do Ads <= a margem alvo
 }
@@ -866,12 +866,12 @@ pontas são cortados). Só a descrição vai ao modelo. A chamada leva cerca de 
 
 ```ts
 {
-  titles: string[];       // de 1 a 3; título com número que a descrição não tem é descartado
+  titles: string[];       // de 1 a 3; título com número ou medida (500 ml, 8 kg) que a descrição não tem é descartado
   description: string;
   keywordSource: "model"; // as palavras-chave são estimadas, não vêm da Shopee
   imagePrompts: { slot: "cover" | "second" | "third" | "fourth" | "fifth"; prompt: string }[];
   checklist: { id: "photos" | "video" | "title" | "attributes" | "description"; text: string; source: "reference" }[];
-  unverified: string[];   // números da descrição gerada que não estão na descrição enviada
+  unverified: string[];   // números e medidas da descrição gerada que não estão na descrição enviada
 }
 ```
 
