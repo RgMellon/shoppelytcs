@@ -12,6 +12,8 @@ import { ListProfitabilityAlertsUseCase } from '../application/use-cases/list-pr
 import { BuildProfitabilityReportUseCase } from '../application/use-cases/build-profitability-report.use-case';
 import { ReportQueryDto } from './dto/report-query.dto';
 import { PeriodQueryDto } from './dto/period-query.dto';
+import { SimulateUnitEconomicsUseCase } from '../application/use-cases/simulate-unit-economics.use-case';
+import { SimulationQueryDto } from './dto/simulation-query.dto';
 
 @Controller('profitability')
 export class ProfitabilityController {
@@ -21,7 +23,13 @@ export class ProfitabilityController {
     private readonly summarizeProfitability: SummarizeProfitabilityUseCase,
     private readonly listAlerts: ListProfitabilityAlertsUseCase,
     private readonly buildReport: BuildProfitabilityReportUseCase,
+    private readonly simulateUnitEconomics: SimulateUnitEconomicsUseCase,
   ) {}
+
+  @Get('simulation')
+  simulation(@Query() query: SimulationQueryDto) {
+    return this.simulateUnitEconomics.execute(query);
+  }
 
   @Get('summary')
   summary(@CurrentUserId() userId: string, @Query() query: PeriodQueryDto) {
