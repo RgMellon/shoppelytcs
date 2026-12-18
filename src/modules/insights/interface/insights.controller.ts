@@ -12,9 +12,11 @@ import { CurrentUserId } from '../../../common/auth/current-user.decorator';
 import { ItemIdPipe } from '../../catalog/interface/pipes/shopee-id.pipe';
 import { AskProductQuestionUseCase } from '../application/use-cases/ask-product-question.use-case';
 import { DiagnoseListingUseCase } from '../application/use-cases/diagnose-listing.use-case';
+import { PrepareNewListingDraftUseCase } from '../application/use-cases/prepare-new-listing-draft.use-case';
 import { SuggestListingImprovementsUseCase } from '../application/use-cases/suggest-listing-improvements.use-case';
 import { AskAnyQuestionDto } from './dto/ask-any-question.dto';
 import { AskQuestionDto } from './dto/ask-question.dto';
+import { NewListingDraftDto } from './dto/new-listing-draft.dto';
 import { InsightsThrottlerGuard } from './insights-throttler.guard';
 
 @Controller('insights')
@@ -25,6 +27,7 @@ export class InsightsController {
     private readonly askProductQuestion: AskProductQuestionUseCase,
     private readonly diagnoseListing: DiagnoseListingUseCase,
     private readonly suggestListingImprovements: SuggestListingImprovementsUseCase,
+    private readonly prepareNewListingDraft: PrepareNewListingDraftUseCase,
   ) {}
 
   @Get('products/:itemId/diagnosis')
@@ -42,6 +45,13 @@ export class InsightsController {
     @Param('itemId', ItemIdPipe) itemId: string,
   ) {
     return this.suggestListingImprovements.execute(userId, itemId);
+  }
+
+  @Post('new-listing-draft')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  newListingDraft(@Body() body: NewListingDraftDto) {
+    return this.prepareNewListingDraft.execute(body.description);
   }
 
   @Post('products/:itemId/questions')

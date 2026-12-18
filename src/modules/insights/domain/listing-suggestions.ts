@@ -6,7 +6,7 @@ export const SUGGESTION_MODEL = Symbol('SUGGESTION_MODEL');
 export const MAX_TITLES = 3;
 export const IMAGE_PROMPTS = 4;
 const MAX_KEYWORDS = 20;
-const DEFAULT_RATIO = '1:1';
+export const DEFAULT_RATIO = '1:1';
 
 export interface ModelSuggestions {
   titles: string[];
