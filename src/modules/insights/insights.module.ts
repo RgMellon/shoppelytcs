@@ -10,6 +10,7 @@ import { ShopeeShopGateway } from '../shopee.connection/application/shopee-shop.
 import { ShopeeConnectionModule } from '../shopee.connection/shopee-connection.module';
 import { AskProductQuestionUseCase } from './application/use-cases/ask-product-question.use-case';
 import { DiagnoseListingUseCase } from './application/use-cases/diagnose-listing.use-case';
+import { PrepareNewListingDraftUseCase } from './application/use-cases/prepare-new-listing-draft.use-case';
 import { SuggestListingImprovementsUseCase } from './application/use-cases/suggest-listing-improvements.use-case';
 import { CHAT_MODEL, type ChatModel } from './domain/chat-model';
 import { LISTING_SOURCE, type ListingSource } from './domain/listing-diagnosis';
@@ -17,12 +18,14 @@ import {
   SUGGESTION_MODEL,
   type SuggestionModel,
 } from './domain/listing-suggestions';
+import { DRAFT_MODEL, type DraftModel } from './domain/new-listing-draft';
 import { PRODUCT_CATALOG, type ProductCatalog } from './domain/product-catalog';
 import {
   PRODUCT_FIGURES,
   type ProductFiguresReader,
 } from './domain/product-figures';
 import { GeminiChatModel } from './infra/gemini/gemini.chat-model';
+import { GeminiDraftModel } from './infra/gemini/gemini.draft-model';
 import { GeminiSuggestionModel } from './infra/gemini/gemini.suggestion-model';
 import { CatalogProductCatalog } from './infra/sources/catalog.product-catalog';
 import { ShopeeListingSource } from './infra/sources/shopee.listing-source';
@@ -55,6 +58,21 @@ import { InsightsController } from './interface/insights.controller';
           () => config.get<string>('GEMINI_API_KEY'),
           () => config.get<string>('GEMINI_MODEL'),
         ),
+    },
+    {
+      provide: DRAFT_MODEL,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        new GeminiDraftModel(
+          () => config.get<string>('GEMINI_API_KEY'),
+          () => config.get<string>('GEMINI_MODEL'),
+        ),
+    },
+    {
+      provide: PrepareNewListingDraftUseCase,
+      inject: [DRAFT_MODEL],
+      useFactory: (model: DraftModel) =>
+        new PrepareNewListingDraftUseCase(model),
     },
     {
       provide: PRODUCT_FIGURES,

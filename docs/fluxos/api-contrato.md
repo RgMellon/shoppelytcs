@@ -172,6 +172,7 @@ As rotas de anúncios usam `/marketing`: bloqueadores de anúncios barram URLs c
 | `GET /profitability/products/:itemId` | sim | não | |
 | `GET /profitability/alerts` | sim | não | |
 | `GET /profitability/report` | sim | não | |
+| `GET /profitability/simulation` | sim | não | |
 | `GET /flash-sales/current` | sim | sim | |
 | `PUT /flash-sales/automation` | sim | sim | |
 | `POST /flash-sales/repeat` | sim | sim | |
@@ -179,6 +180,7 @@ As rotas de anúncios usam `/marketing`: bloqueadores de anúncios barram URLs c
 | `POST /insights/products/:itemId/questions` | sim | não | idem |
 | `GET /insights/products/:itemId/diagnosis` | sim | sim | idem |
 | `POST /insights/products/:itemId/diagnosis/suggestions` | sim | sim | idem |
+| `POST /insights/new-listing-draft` | sim | não | 5/min por conta, só desta rota |
 
 "Loja: não" quer dizer que a rota responde sem loja: listas vêm vazias e um item específico responde
 404.
@@ -690,6 +692,27 @@ flowchart TD
     N -- "não" --> V["mostrar o valor"]
 ```
 
+### `GET /profitability/simulation`
+
+Conta de uma venda de um produto que ainda não existe na loja. Não lê o catálogo nem as vendas.
+Query: `price` e `unitCost` obrigatórios; `packagingCost` (padrão 0) e `targetMarginPct` (padrão 20, de
+0 a 90) opcionais. Valores em reais, até 2 casas e no máximo 100000. Fora disso, `400 validation`.
+
+```ts
+interface Simulation {
+  price: number; fee: number; unitCost: number; packagingCost: number;
+  profitPerSale: number;
+  marginPct: number | null;
+  sellsAtLoss: boolean;            // lucro por venda <= 0
+  breakEvenRoas: number | null;    // null se sellsAtLoss
+  minPrice: number | null;         // menor preço com lucro > 0 e margem >= targetMarginPct, em qualquer faixa de taxa
+  targetMarginPct: number;
+  targetRoas: number | null;       // null se a margem antes do Ads <= a margem alvo
+}
+```
+
+Resposta `200`.
+
 ## Flash sales
 
 Regras em [flash-sale-fluxo.md](flash-sale-fluxo.md). As três rotas pedem loja conectada: sem ela,
@@ -834,3 +857,23 @@ Sem corpo. Sugestões de IA, só quando o lojista pedir; a chamada ao modelo lev
 ```
 
 Resposta `200`. Erros: os do diagnóstico, mais `502 model_unavailable` e `503 model_not_configured`.
+
+### `POST /insights/new-listing-draft`
+
+Rascunho de um produto novo. Corpo `{ description: string }`, de 10 a 1000 caracteres (espaços nas
+pontas são cortados). Só a descrição vai ao modelo. A chamada leva cerca de 15 s. Limite próprio de
+5 por minuto por conta.
+
+```ts
+{
+  titles: string[];       // de 1 a 3; título com número ou medida (500 ml, 8 kg) que a descrição não tem é descartado
+  description: string;
+  keywordSource: "model"; // as palavras-chave são estimadas, não vêm da Shopee
+  imagePrompts: { slot: "cover" | "second" | "third" | "fourth" | "fifth"; prompt: string }[];
+  checklist: { id: "photos" | "video" | "title" | "attributes" | "description"; text: string; source: "reference" }[];
+  unverified: string[];   // números e medidas da descrição gerada que não estão na descrição enviada
+}
+```
+
+Resposta `200`. Erros: `400 validation`, `429`, `502 model_unavailable` (inclui menos de 5 prompts e
+nenhum título aproveitável) e `503 model_not_configured`.

@@ -10,6 +10,7 @@ import { ListProductProfitsUseCase } from './application/use-cases/list-product-
 import { SummarizeProfitabilityUseCase } from './application/use-cases/summarize-profitability.use-case';
 import { ListProfitabilityAlertsUseCase } from './application/use-cases/list-profitability-alerts.use-case';
 import { BuildProfitabilityReportUseCase } from './application/use-cases/build-profitability-report.use-case';
+import { SimulateUnitEconomicsUseCase } from './application/use-cases/simulate-unit-economics.use-case';
 import { ReadProductFiguresUseCase } from './application/use-cases/read-product-figures.use-case';
 import { SHOP_DATA, type ShopDataReader } from './domain/shop-data';
 import { ModuleShopDataReader } from './infra/sources/module.shop-data.reader';
@@ -55,6 +56,10 @@ import { ProfitabilityController } from './interface/profitability.controller';
       inject: [SHOP_DATA],
       useFactory: (shop: ShopDataReader) =>
         new BuildProfitabilityReportUseCase(shop),
+    },
+    {
+      provide: SimulateUnitEconomicsUseCase,
+      useFactory: () => new SimulateUnitEconomicsUseCase(),
     },
     {
       provide: ReadProductFiguresUseCase,

@@ -191,7 +191,7 @@ function stateOf(
   return profit >= 0 ? 'warning' : 'loss';
 }
 
-function breakEven(revenue: number, contribution: number | null) {
+export function breakEven(revenue: number, contribution: number | null) {
   return contribution !== null && contribution > 0
     ? ratio(revenue, contribution)
     : null;

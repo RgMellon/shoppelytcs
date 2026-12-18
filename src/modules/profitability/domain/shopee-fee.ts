@@ -1,4 +1,4 @@
-const TIERS = [
+export const TIERS = [
   { fromCents: 20_000, percent: 14, fixedCents: 2_600 },
   { fromCents: 10_000, percent: 14, fixedCents: 2_000 },
   { fromCents: 8_000, percent: 14, fixedCents: 1_600 },
