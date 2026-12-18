@@ -56,6 +56,34 @@ export const DRAFT_INSTRUCTIONS = [
   'Responda só com JSON, sem texto fora dele: {"titles": string[], "description": string, "imagePrompts": string[]}.',
 ].join('\n');
 
+const UNIT =
+  /(\d+(?:[.,]\d+)?)\s*(kg|mg|ml|mah|gb|tb|cm|mm|litros?|watts?|polegadas?|pol|g|l|m|w|v)(?![a-zà-ú])/giu;
+const UNIT_ALIASES: Record<string, string> = {
+  litro: 'l',
+  litros: 'l',
+  watt: 'w',
+  watts: 'w',
+  polegada: 'pol',
+  polegadas: 'pol',
+};
+
+function measures(text: string) {
+  return [...text.matchAll(UNIT)].map(([written, value, unit]) => {
+    const name = unit.toLowerCase();
+    return {
+      written: written.trim(),
+      key: `${Number(value.replace(',', '.'))}${UNIT_ALIASES[name] ?? name}`,
+    };
+  });
+}
+
+function unknownMeasures(text: string, description: string) {
+  const known = new Set(measures(description).map(({ key }) => key));
+  return measures(text)
+    .filter(({ key }) => !known.has(key))
+    .map(({ written }) => written);
+}
+
 export function draftData(description: string) {
   return { description };
 }
@@ -97,10 +125,19 @@ export function newListingDraft(
     (_, index) => reply.imagePrompts[index]?.trim() ?? '',
   );
   const text = reply.description.trim();
+  const flagged = unverifiedNumbers(text, known, []);
+  const extra = unknownMeasures(text, description).filter(
+    (measure) => !flagged.some((number) => measure.startsWith(number)),
+  );
   return {
     titles: reply.titles
       .map((title) => title.trim())
-      .filter((title) => title && !unverifiedNumbers(title, known, []).length)
+      .filter(
+        (title) =>
+          title &&
+          !unverifiedNumbers(title, known, []).length &&
+          !unknownMeasures(title, description).length,
+      )
       .slice(0, MAX_TITLES),
     description: text,
     keywordSource: 'model',
@@ -116,6 +153,6 @@ export function newListingDraft(
         }))
       : [],
     checklist: checklist(),
-    unverified: [...new Set(unverifiedNumbers(text, known, []))],
+    unverified: [...new Set([...flagged, ...extra])],
   };
 }

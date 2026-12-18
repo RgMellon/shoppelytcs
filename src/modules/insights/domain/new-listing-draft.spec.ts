@@ -60,6 +60,8 @@ describe('new listing draft', () => {
     ['Garrafa 600ml', false],
     ['Garrafa 500ml', true],
     ['Garrafa 500 ml', true],
+    ['Garrafa 500 litros', false],
+    ['Garrafa 0,5 l', false],
   ])('title %j is kept: %s (criterion 13)', (title, kept) => {
     expect(
       newListingDraft(reply({ titles: [title] }), DESCRIPTION).titles,
@@ -78,6 +80,15 @@ describe('new listing draft', () => {
       newListingDraft(reply({ description: 'Garrafa de 500 ml.' }), DESCRIPTION)
         .unverified,
     ).toEqual([]);
+  });
+
+  it('flags a measure whose unit the description does not have, once', () => {
+    const draft = newListingDraft(
+      reply({ description: 'Cabe 500 litros e aguenta 8 kg.' }),
+      DESCRIPTION,
+    );
+
+    expect(draft.unverified).toEqual(['8', '500 litros']);
   });
 
   it('answers a checklist that does not depend on the model (criterion 20)', () => {

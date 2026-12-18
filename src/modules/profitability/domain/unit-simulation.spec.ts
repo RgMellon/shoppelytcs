@@ -74,13 +74,23 @@ describe('unit simulation', () => {
     (unitCost, packagingCost, target) => {
       const minPrice = sim(100, unitCost, packagingCost, target).minPrice!;
       const cost = Math.round((unitCost + packagingCost) * 100);
-      const meets = (price: number) =>
-        (price - unitFeeCents(price) - cost) * 100 >= target * price;
+      const meets = (price: number) => {
+        const profit = price - unitFeeCents(price) - cost;
+        return profit > 0 && profit * 100 >= target * price;
+      };
       const cents = Math.round(minPrice * 100);
       expect(meets(cents)).toBe(true);
       expect(meets(cents - 1)).toBe(false);
     },
   );
+
+  it('needs a profit above zero even at a target margin of 0', () => {
+    const result = sim(100, 0, 0, 0);
+
+    expect(result.minPrice).toBe(5.64);
+    expect(sim(result.minPrice!, 0, 0, 0).sellsAtLoss).toBe(false);
+    expect(sim(5.63, 0, 0, 0).sellsAtLoss).toBe(true);
+  });
 
   it('has no minimum price when no tier can reach the target margin', () => {
     expect(sim(100, 30, 5, 90).minPrice).toBeNull();

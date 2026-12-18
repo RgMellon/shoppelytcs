@@ -61,7 +61,7 @@ function minPriceCents(costCents: number, targetPct: number) {
     const last = Math.min(end, start + SEARCH_WINDOW);
     for (let price = start; price <= last; price++) {
       const profit = price - unitFeeCents(price) - costCents;
-      if (profit * 100 >= targetPct * price) return price;
+      if (profit > 0 && profit * 100 >= targetPct * price) return price;
     }
   }
   return null;
