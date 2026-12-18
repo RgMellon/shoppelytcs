@@ -18,9 +18,10 @@ Shopee: lê o que os syncs de catálogo, pedidos e ads já gravaram e calcula a 
 11. [Diagnósticos](#diagnósticos)
 12. [Lista, resumo, alertas e relatório](#lista-resumo-alertas-e-relatório)
 13. [Exemplo da loja inteira](#exemplo-da-loja-inteira)
-14. [O que a conta não sabe](#o-que-a-conta-não-sabe)
-15. [Comportamentos que surpreendem](#comportamentos-que-surpreendem)
-16. [Onde está cada regra no código](#onde-está-cada-regra-no-código)
+14. [Simulação de um produto novo](#simulação-de-um-produto-novo)
+15. [O que a conta não sabe](#o-que-a-conta-não-sabe)
+16. [Comportamentos que surpreendem](#comportamentos-que-surpreendem)
+17. [Onde está cada regra no código](#onde-está-cada-regra-no-código)
 
 ## Visão geral
 
@@ -394,6 +395,26 @@ flowchart TD
 Descontando o gasto sem produto, os produtos com custo deixam 150 − 30 = 120. O resultado do produto
 300 continua desconhecido.
 
+## Simulação de um produto novo
+
+`GET /profitability/simulation` faz a conta de **uma venda** de um produto que ainda não está na loja:
+não lê catálogo, pedidos nem ads e não grava nada. É a mesma conta do lucro real, com uma venda só.
+
+```mermaid
+flowchart LR
+    I["preço, custo, embalagem, margem alvo"] --> F["taxa: unitFeeCents"]
+    I --> C["lucro por venda = preço - taxa - custo - embalagem"]
+    F --> C
+    C --> B["ROAS de equilíbrio: breakEven(preço, lucro)"]
+    C --> T["ROAS alvo: preço / (lucro - margem alvo x preço)"]
+    I --> M["preço mínimo: menor preço de cada faixa de taxa que chega à margem alvo"]
+```
+
+- `sellsAtLoss` é verdadeiro quando o lucro por venda é zero ou negativo; os dois ROAS ficam `null`.
+- O preço mínimo procura faixa por faixa, da mais barata para a mais cara, porque a taxa sobe de
+  patamar em R$ 80, R$ 100 e R$ 200 e o lucro cai nesses saltos.
+- A decisão e o porquê estão na [ADR-033](../adrs/ADR-033-rascunho-de-produto-novo.md).
+
 ## O que a conta não sabe
 
 - A taxa é estimada pela tabela de faixas; o repasse real exige uma permissão que o app não tem.
@@ -425,6 +446,7 @@ Os caminhos partem de `src/modules/profitability`.
 | contas de receita, custo, taxa, lucro e estado | `domain/profit.ts` |
 | ligação da venda à variação e itens a preço 0 | `domain/sales.ts` |
 | tabela de faixas da taxa da Shopee | `domain/shopee-fee.ts` |
+| simulação de uma venda de produto novo | `domain/unit-simulation.ts` |
 | dono do gasto em ads | `domain/ad-attribution.ts` |
 | `complete` | `domain/completeness.ts` |
 | diagnósticos | `domain/diagnosis.ts` |
